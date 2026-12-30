@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Character viewer</title><style>body{margin:0;background:#667;overflow:hidden}</style>
+<script type="module">
+// Dev only: tools/viewer.html?ids=joe,mic&view=face|full|back|side
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import '@fontsource/anton';
+import { buildFighter, poseFight, poseRoam } from '/src/fighter.js';
+import { PLAYERS, OPPONENTS } from '/src/roster.js';
+await document.fonts.load('40px Anton');
+const all = [...PLAYERS, ...OPPONENTS], R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.append(R.domElement);
+R.toneMapping = THREE.ACESFilmicToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#8b929c'); scene.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment()).texture; scene.environmentIntensity = .45;
+const sun = new THREE.DirectionalLight('#ffe6c8', 2.6); sun.position.set(2.5, 4, 4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 3, bottom: -3 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .01; scene.add(sun, new THREE.HemisphereLight('#cfe0ff', '#776655', .7));
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#7d7f84' })); floor.receiveShadow = true; scene.add(floor);
+let rigs = []; const cam = new THREE.PerspectiveCamera(20, 1, .1, 60);
+window.view = async (ids, kind = 'full', pose = 'idle') => {
+  rigs.forEach(r => { scene.remove(r.root); r.dispose(); }); const list = ids === 'players' ? PLAYERS : ids === 'opponents' ? OPPONENTS : String(ids).split(',').map(i => all.find(o => o.id === i));
+  const face = kind.startsWith('face'), gap = face ? .42 : 1.15; rigs = list.map((o, i) => { const r = buildFighter(o.look); r.root.position.x = (i - (list.length - 1) / 2) * gap; r.root.rotation.y = kind.includes('back') ? Math.PI : kind.includes('side') ? Math.PI / 2 : kind.includes('34') ? .6 : 0; scene.add(r.root); if (face) r.root.position.y = 1.62 * (1 - (o.look.scale || 1)); return r; });
+  await Promise.all(rigs.map(r => r.ready)); for (let i = 0; i < 60; i++) for (const r of rigs) if (pose === 'idle') poseRoam(r, 0, 1 / 60, 'walk'); else if (pose === 'walk') poseRoam(r, 5, 1 / 60, 'walk');
+  R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); const w = list.length * gap, t = Math.tan(cam.fov * Math.PI / 360), d = Math.max(w / 2 / t / cam.aspect, (face ? .24 : 1.12) / t); cam.position.set(0, face ? 1.64 : 1.25, d); cam.lookAt(0, face ? 1.64 : 1.02, 0); R.render(scene, cam); return list.map(o => o.id);
+};
+const q = new URLSearchParams(location.search); window.ready = view(q.get('ids') || 'players', q.get('view') || 'full'); await window.ready; document.title = 'ready';
+</script>

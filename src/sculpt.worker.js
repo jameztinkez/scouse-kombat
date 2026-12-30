@@ -1,0 +1,4 @@
+import { sculpt, sculptCrowd } from './sculpt.js';
+// Shrink the numbers before posting: full floats would cost about twice the memory on the graphics card.
+const pack = p => { const n = p.pos.length / 3, nor = new Int8Array(n * 4), col = new Uint8Array(n * 4), sw = new Uint16Array(n * 4); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { nor[i * 4 + k] = Math.round(p.nor[i * 3 + k] * 127); col[i * 4 + k] = Math.round(p.col[i * 3 + k] * 255); } for (let k = 0; k < 4; k++) sw[i * 4 + k] = Math.round(p.sw[i * 4 + k] * 65535); } return { mat: p.mat, pos: p.pos, nor, col, si: p.si, sw, idx: p.idx }; };
+onmessage = ({ data }) => { const r = data.crowd ? sculptCrowd(data.look, data.q) : sculpt(data.look, data.q).map(pack); const t = []; for (const p of Object.values(r)) for (const a of Object.values(p)) if (a.buffer) t.push(a.buffer); postMessage({ key: data.key, r }, t); };

@@ -1,33 +1,41 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cutaway } from './world.js';
+import { sculptPeople } from './fighter.js';
 
-const COL = ['#c4121f', '#1746b0', '#15161a', '#e8e6df', '#2f5d46', '#d98e2b', '#6a4a8c', '#c4121f', '#1746b0', '#8a8f98', '#ff8fc0'], SKIN = ['#f0c4a4', '#e0a07c', '#a86f4a', '#6e4630', '#e9b896', '#c98d63'], HAIR = ['#20140d', '#5b4030', '#b98a45', '#8b857d', '#7a2f14', '#111'];
-// Cheap little people: shoppers in the street and the crowd round a fight.
+const COL = ['#8f1a22', '#1f3f80', '#1b1d22', '#cfcbc0', '#2f4d3e', '#a8772f', '#4b3a5e', '#5d6168', '#3a3f4a', '#7a8088', '#b4707f', '#5b4a3a'], SKIN = ['#e6b799', '#d99c7a', '#9c6547', '#5e3d2b', '#deae90', '#bd865c'], HAIR = ['#20140d', '#4b3426', '#a67c40', '#8b857d', '#6d2c16', '#121010'], LEGS = ['#1c2436', '#26272c', '#364560', '#17181c', '#5a5348'], SHOES = ['#d9d6cf', '#1a1918', '#4a3222'];
+const M = { build: 1, skin: '#fff', legs: 'jeans', shoe: '#fff' };
+// Four body types share the street, each drawn in one go: shoppers, and the crowd round a fight.
+const TYPES = [{ ...M, hair: 'short', top: 'jacket' }, { ...M, build: .88, female: 1, hair: 'waves', top: 'jacket', legs: 'skinny' }, { ...M, build: 1.12, fat: .5, hair: 'crop', top: 'tee' }, { ...M, build: .9, female: 1, hair: 'fringe', top: 'knit', legs: 'skinny' }];
+const EMPTY = new THREE.BufferGeometry(); EMPTY.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); EMPTY.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(9), 3));
+
 export class People {
   constructor(scene, n) {
-    this.n = n; this.p = Array.from({ length: n }, () => ({ x: 0, z: 0, r: 0, sp: 0, ph: Math.random() * 7, s: .92 + Math.random() * .16, cheer: 0, on: false }));
-    const mk = (g, cols) => { const m = new THREE.InstancedMesh(g, cutaway(new THREE.MeshStandardMaterial({ roughness: .85 })), n); for (let i = 0; i < n; i++) m.setColorAt(i, new THREE.Color(cols[Math.random() * cols.length | 0])); m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; };
-    const cyl = (a, b, h) => new THREE.CylinderGeometry(a, b, h, 9);
-    this.body = mk(mergeGeometries([cyl(.2, .165, .5).scale(1, 1, .66).translate(0, 1.2, 0), new THREE.SphereGeometry(.2, 10, 6).scale(1, .5, .66).translate(0, 1.44, 0)]), COL);
-    this.head = mk(mergeGeometries([new THREE.SphereGeometry(.115, 12, 9).scale(.95, 1.15, 1).translate(0, 1.68, 0), cyl(.05, .06, .12).translate(0, 1.53, 0)]), SKIN);
-    this.hair = mk(new THREE.SphereGeometry(.124, 12, 7, 0, 7, 0, 1.7).rotateX(-.35).scale(.98, 1.12, 1.03).translate(0, 1.69, -.005), HAIR);
-    this.legs = [mk(cyl(.085, .06, .92).translate(0, -.46, 0), ['#1c2233', '#2b2b30', '#3d4a63', '#15161a']), null]; this.legs[1] = mk(this.legs[0].geometry, ['#1c2233', '#2b2b30', '#3d4a63', '#15161a']);
-    this.arms = [mk(cyl(.055, .045, .56).translate(0, -.27, 0), COL), mk(cyl(.055, .045, .56).translate(0, -.27, 0), COL)];
-    for (let i = 0; i < n; i++) { const c = new THREE.Color(); this.legs[0].getColorAt(i, c); this.legs[1].setColorAt(i, c); this.body.getColorAt(i, c); this.arms.forEach(a => a.setColorAt(i, c)); }
-    this.o = new THREE.Object3D(); this.k = new THREE.Object3D(); this.o.add(this.k); this.all = [this.body, this.head, this.hair, ...this.legs, ...this.arms];
+    this.n = n; this.p = Array.from({ length: n }, () => ({ x: 0, z: 0, r: 0, sp: 0, ph: Math.random() * 7, s: .92 + Math.random() * .14, cheer: 0, on: false }));
+    const pick = a => new THREE.Color(a[Math.random() * a.length | 0]), mat = r => cutaway(new THREE.MeshStandardMaterial({ roughness: r })), cloth = mat(.92), skin = mat(.6), hair = mat(.55);
+    this.groups = TYPES.map((look, g) => {
+      const c = Math.ceil((n - g) / TYPES.length), mk = m => { const q = new THREE.InstancedMesh(EMPTY, m, c); q.frustumCulled = false; q.castShadow = true; q.receiveShadow = true; scene.add(q); return q; };
+      const G = { body: mk(cloth), hips: mk(cloth), head: mk(skin), hair: mk(hair), leg: [mk(cloth), mk(cloth)], foot: [mk(cloth), mk(cloth)], arm: [mk(cloth), mk(cloth)], hand: [mk(skin), mk(skin)] };
+      for (let i = 0; i < c; i++) { const top = pick(COL), leg = pick(LEGS), sk = pick(SKIN), sh = pick(SHOES), set = (q, k) => [q].flat().forEach(m => m.setColorAt(i, k)); set(G.body, top); set(G.arm, top); set(G.hips, leg); set(G.leg, leg); set(G.foot, sh); set(G.head, sk); set(G.hand, sk); set(G.hair, pick(HAIR)); }
+      sculptPeople(look, 2.9).then(r => {
+        const geo = (p, flip) => { const b = new THREE.BufferGeometry(), pos = p.pos.slice(), nor = p.nor.slice(), idx = p.idx.slice(); if (flip) { for (let i = 0; i < pos.length; i += 3) { pos[i] *= -1; nor[i] *= -1; } for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; } } b.setAttribute('position', new THREE.BufferAttribute(pos, 3)); b.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); b.setIndex(new THREE.BufferAttribute(idx, 1)); return b; };
+        for (const k of ['body', 'hips', 'head', 'hair']) G[k].geometry = geo(r[k]); for (const k of ['leg', 'foot', 'arm', 'hand']) { G[k][0].geometry = geo(r[k]); G[k][1].geometry = geo(r[k], true); }
+      });
+      for (const m of [G.hair, G.hips, ...G.arm, ...G.hand, ...G.foot]) m.castShadow = false; G.all = Object.values(G).flat(); G.sw = look.female ? .15 : .178; return G;
+    });
+    this.all = this.groups.flatMap(G => G.all); this.o = new THREE.Object3D(); this.k = new THREE.Object3D(); this.o.add(this.k);
   }
   update(dt, t) {
-    const { o, k } = this;
-    this.p.forEach((p, i) => {
-      const w = p.sp > 0, a = w ? Math.sin(t * 7 * p.sp / 1.4 + p.ph) * .5 : 0, hop = p.cheer ? Math.abs(Math.sin(t * (5 + p.cheer * 3) + p.ph)) * .16 * p.cheer : w ? Math.abs(a) * .05 : 0;
+    const { o, k } = this, T = TYPES.length;
+    this.p.forEach((p, n) => {
+      const G = this.groups[n % T], i = n / T | 0; if (!p.on && p.hid) return; p.hid = !p.on;
+      const w = p.sp > 0, a = w ? Math.sin(t * 7 * p.sp / 1.4 + p.ph) * .5 : 0, hop = p.cheer ? Math.abs(Math.sin(t * (5 + p.cheer * 3) + p.ph)) * .16 * p.cheer : w ? Math.abs(a) * .05 - .02 : 0;
       o.position.set(p.x, p.on ? hop : -50, p.z); o.rotation.set(0, p.r, 0); o.scale.setScalar(p.on ? p.s : .0001);
-      const put = (m, x, y, z, rx, rz = 0) => { k.position.set(x, y, z); k.rotation.set(rx, 0, rz); o.updateMatrixWorld(true); m.setMatrixAt(i, k.matrixWorld); };
-      put(this.body, 0, 0, 0, 0); this.head.setMatrixAt(i, k.matrixWorld); this.hair.setMatrixAt(i, k.matrixWorld);
-      put(this.legs[0], .09, .95, 0, a); put(this.legs[1], -.09, .95, 0, -a);
+      const put = (ms, x, y, z, rx, rz = 0) => { k.position.set(x, y, z); k.rotation.set(rx, 0, rz); o.updateMatrixWorld(true); for (const m of ms) m.setMatrixAt(i, k.matrixWorld); };
+      put([G.body, G.hips, G.head, G.hair], 0, 0, 0, 0);
+      put([G.leg[0], G.foot[0]], .09, .93, 0, a); put([G.leg[1], G.foot[1]], -.09, .93, 0, -a);
       const up = p.cheer ? -2.4 - Math.sin(t * 6 + p.ph) * .4 * p.cheer : 0, one = p.ph > 3.5;
-      put(this.arms[0], .235, 1.42, 0, p.cheer ? up : -a, .12); put(this.arms[1], -.235, 1.42, 0, p.cheer ? (one ? up : -1.5) : a, -.12);
+      put([G.arm[0], G.hand[0]], G.sw, 1.438, 0, p.cheer ? up : -a, .1); put([G.arm[1], G.hand[1]], -G.sw, 1.438, 0, p.cheer ? (one ? up : -1.5) : a, -.1);
     });
-    this.all.forEach(m => m.instanceMatrix.needsUpdate = true);
+    for (const m of this.all) m.instanceMatrix.needsUpdate = true;
   }
 }

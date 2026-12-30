@@ -1,6 +1,6 @@
 # Scouse Kombat
 
-A 3D browser fighting game set in Liverpool city centre. Wander the real streets from the Echo Arena, past the Royal Albert Dock and Pier Head, up to the Town Hall and Dale Street and across to Liverpool ONE. At every landmark somebody thinks they're hard. Batter all of them, then face Bella the Liver Bird and claim the glory.
+A 3D browser fighting game set in Liverpool city centre. Wander the real streets from the Echo Arena, past the Royal Albert Dock and Pier Head, up to the Town Hall and Dale Street and across to Liverpool ONE. At every landmark somebody thinks they're hard. Pick Joe, Mic, James, Jay, Ann or Brian, batter all of them, then face Bella the Liver Bird and claim the glory.
 
 **Play it:** https://jameztinkez.github.io/scouse-kombat/
 
@@ -33,8 +33,9 @@ Add one entry to [`src/roster.js`](src/roster.js): name, look, stats, venue, spe
 ## How it's put together
 
 - `tools/build-map.mjs` turns an OpenStreetMap extract into `public/city.json` (`npm run map`)
-- `src/world.js`, `src/landmarks.js`: the city
-- `src/fighter.js`: fighter models and animation
+- `src/world.js`, `src/facade.js`, `src/landmarks.js`: the city, its building fronts and its landmarks
+- `src/sculpt.js`, `src/skin.js`: sculpt each fighter from their `look` in the roster, and paint their skin and clothes
+- `src/fighter.js`: skeletons and animation
 - `src/combat.js`: fight rules and opponent AI, no graphics, covered by tests
 - `src/main.js`: roaming, fights, menus and cameras
 

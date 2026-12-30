@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildWorld, cut, cutaway, SUN, BOUNDS } from './world.js';
 import { neonSign } from './landmarks.js';
-import { buildFighter, makeItem, poseFight, poseRoam } from './fighter.js';
+import { buildFighter, makeItem, poseFight, poseRoam, sculptLook } from './fighter.js';
 import { Match, Brain, noInput, SPECIAL_COST } from './combat.js';
 import { PLAYERS, OPPONENTS, TITLE } from './roster.js';
 import { People } from './people.js';
@@ -17,15 +17,15 @@ const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), ang = (a, b) => 
 
 // ---------- renderer ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: false, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
-const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2('#8d5560', .00062);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2('#b3b1ad', .00052);
 const cam = new THREE.PerspectiveCamera(55, 1, .1, 6000); cam.position.set(-520, 60, -120);
-const hemi = new THREE.HemisphereLight('#a79be0', '#6b4a3c', 1.35), sun = new THREE.DirectionalLight('#ffb070', 3.6); scene.add(hemi, sun, sun.target);
+const hemi = new THREE.HemisphereLight('#c3d6f0', '#7d7060', .95), sun = new THREE.DirectionalLight('#ffe0b8', 3.7); scene.add(hemi, sun, sun.target);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .05;
 const key = new THREE.PointLight('#ffe6cc', 0, 26, 1.4), rim = new THREE.PointLight('#fff', 0, 22, 1.4); scene.add(key, rim);
 let quality = 2; const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
 const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .4, .5, 1.25); composer.addPass(new RenderPass(scene, cam)); composer.addPass(bloom); composer.addPass(new OutputPass());
-function resize() { const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio, [1, 1.25, 1.5][quality]) * (quality ? 1 : .8); renderer.setPixelRatio(r); renderer.setSize(w, h, false); composer.setPixelRatio(r); composer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); bloom.enabled = quality > 0; }
+function resize() { for (const t of [composer.renderTarget1, composer.renderTarget2]) { const n = quality === 2 ? 4 : 2; if (t.samples !== n) { t.samples = n; t.dispose(); } } const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio, [1, 1.25, 1.5][quality]) * (quality ? 1 : .8); renderer.setPixelRatio(r); renderer.setSize(w, h, false); composer.setPixelRatio(r); composer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); bloom.enabled = quality > 0; }
 addEventListener('resize', resize);
 function shadows(x, z, r) { const c = sun.shadow.camera; if (c.right !== r) { c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 420; c.updateProjectionMatrix(); } sun.target.position.set(x, 0, z); sun.position.set(x, 0, z).addScaledVector(SUN, 200); sun.target.updateMatrixWorld(); }
 
@@ -35,7 +35,7 @@ save.beaten ||= []; const persist = () => localStorage.setItem(SAVE, JSON.string
 const RIVALS = OPPONENTS.filter(o => !o.boss), beat = o => save.beaten.includes(o.id), unlocked = o => !o.boss || RIVALS.every(beat);
 let world, mode = 'loading', T = 0, me, meDef, people, crowd, scooter, wagon, mapArt; const npcs = {};
 const pos = V3(-352, 0, -300), hero = { yaw: 0, speed: 0, camYaw: 0, pitch: .16, ride: false, safe: V3(-352, 0, -300), ambush: 25, dunk: 0, calm: 0 };
-let near = null, fight = null, choice = 0, overlay = null;
+let tickN = false, near = null, fight = null, choice = 0, overlay = null;
 
 const show = (...ids) => document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', ids.includes(s.id)));
 let shoutT = 0; function shout(t, dur = 1.1, mid = false, voice = true) { const e = $('#shout'); e.className = mid ? 'mid' : ''; e.textContent = t; void e.offsetWidth; e.classList.add('on'); shoutT = dur; if (voice) audio.say(t); }
@@ -73,8 +73,10 @@ function updateFx(dt) {
 // ---------- boot ----------
 async function boot() {
   resize(); show('loading');
+  // start sculpting people on other threads while the city goes up: the ones you see first go first
+  for (const p of [...PLAYERS].sort((a, b) => (b.id === save.hero) - (a.id === save.hero))) sculptLook(p.look);
   world = await buildWorld(scene, (p, m) => { $('#loadbar').style.width = p * 100 + '%'; $('#loadmsg').textContent = m; });
-  const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(); es.add(world.sky.clone()); scene.environment = pm.fromScene(es, 0, 1, 5000).texture; scene.environmentIntensity = .45;
+  const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(); es.add(world.sky.clone()); scene.environment = pm.fromScene(es, 0, 1, 5000).texture; scene.environmentIntensity = .62;
   bitMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(.035, .035, .05), new THREE.MeshStandardMaterial({ roughness: .4 }), BITS); bitMesh.frustumCulled = false; scene.add(bitMesh);
   for (const o of OPPONENTS) {
     const rig = buildFighter(o.look), [x, z] = o.venue.pos; rig.root.position.set(x, 0, z); rig.root.visible = false; scene.add(rig.root);
@@ -109,8 +111,8 @@ function strollers(dt) { for (const p of people.p) { const d = Math.hypot(p.x - 
 function drawMap() { const c = document.createElement('canvas'), S = 1; c.width = BOUNDS.w * S; c.height = BOUNDS.h * S; const g = c.getContext('2d'); g.translate(-BOUNDS.x0, -BOUNDS.z0); const P = (f, cl) => { g.beginPath(); g.moveTo(f[0], f[1]); for (let i = 2; i < f.length; i += 2) g.lineTo(f[i], f[i + 1]); if (cl) g.closePath(); }; g.fillStyle = '#37333f'; g.fillRect(BOUNDS.x0, BOUNDS.z0, BOUNDS.w, BOUNDS.h); g.fillStyle = '#3f5a3a'; world.city.greens.forEach(o => { P(o.o, 1); g.fill(); }); g.fillStyle = '#2f5f86'; P([-4000, -1600, ...world.city.coast, -4000, 1600], 1); g.fill(); world.city.water.forEach(o => { P(o.o, 1); g.fill(); }); g.lineCap = g.lineJoin = 'round'; for (const k of [2, 1, 0]) for (const r of world.city.roads) if (r.k === k && !r.a) { P(r.p); g.strokeStyle = ['#d9d3c7', '#a79d95', '#5c5664'][k]; g.lineWidth = k === 2 ? 1.6 : r.w * .8; g.stroke(); } g.fillStyle = '#6f6877'; world.city.buildings.forEach(b => { if (!(b.m > 3)) { P(b.o, 1); g.fill(); } }); return c; }
 
 // ---------- title and character select ----------
-const roster = () => [...PLAYERS, ...OPPONENTS.filter(o => o.unlock && beat(o))]; let line = [];
-function buildCards() { $('#cards').innerHTML = ''; roster().forEach((p, i) => { const b = document.createElement('button'); b.className = 'card'; b.innerHTML = `<b>${p.name}</b><span>${p.tag || ''}</span><em>Special: ${p.special.name}</em>`; b.onmouseenter = () => pick(i); b.onclick = () => { pick(i); choose(); }; $('#cards').append(b); }); }
+const camDir = V3(), roster = () => [...PLAYERS, ...OPPONENTS.filter(o => o.unlock && beat(o))]; let line = [];
+function buildCards() { $('#cards').innerHTML = ''; $('#cards').style.setProperty('--n', roster().length); roster().forEach((p, i) => { const b = document.createElement('button'); b.className = 'card'; b.innerHTML = `<b>${p.name}</b><span>${p.tag || ''}</span><em>Special: ${p.special.name}</em>`; b.onmouseenter = () => pick(i); b.onclick = () => { pick(i); choose(); }; $('#cards').append(b); }); }
 function pick(i) { if (mode !== 'select') return; const n = roster().length; choice = (i + n) % n; [...$('#cards').children].forEach((c, k) => c.classList.toggle('on', k === choice)); audio.play('ui'); }
 function goTitle() { mode = 'title'; show('title'); $('#cont').style.display = save.hero ? '' : 'none'; $('#play').textContent = save.hero ? 'NEW FIGHTER' : 'START SCRAPPING'; }
 $('#play').onclick = () => { audio.start(); fade(goSelect); }; $('#cont').onclick = () => { audio.start(); fade(() => begin(roster().find(p => p.id === save.hero) || PLAYERS[0])); };
@@ -267,15 +269,16 @@ function update(dt) {
   T += dt; readPad(); if (hit('KeyN')) toast(audio.toggle() ? 'Sound off' : 'Sound on', 1); if (shoutT > 0 && (shoutT -= dt) <= 0) $('#shout').classList.remove('on'); if (toastT > 0 && (toastT -= dt) <= 0) $('#toast').classList.remove('on');
   if (overlay) { if (back() || hit('KeyM', 'KeyH') || pb(8)) closeOverlay(); }
   else if (mode === 'title') { const a = T * .035 + 2.6; cam.position.set(-250 + Math.sin(a) * 330, 62 + Math.sin(T * .1) * 14, -250 + Math.cos(a) * 330); cam.lookAt(-215, 38, -300); if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); } cut.uCut.value = 0; shadows(-250, -300, 190); if (hit('Enter')) (save.hero ? $('#cont') : $('#play')).click(); }
-  else if (mode === 'select') { if (hit('KeyD', 'ArrowRight') || pb(15)) pick(choice + 1); if (hit('KeyA', 'ArrowLeft') || pb(14)) pick(choice - 1); if (hit('Enter', 'KeyE') || pb(0)) choose(); line.forEach((r, i) => { const s = i === choice; r.root.position.z = damp(r.root.position.z, PODIUM.z + (s ? .7 : 0), 7, dt); if (s) poseFight(r, { state: 'idle', x: r.root.position.x, y: 0, z: r.root.position.z, fx: .3, fz: 1, mx: 0, side: 0, t: 0 }, dt); else { poseRoam(r, 0, dt); r.root.rotation.y = 0; r.yaw = 0; } }); cam.position.set(PODIUM.x + Math.sin(T * .3) * .25, 1.35, PODIUM.z + 6.1); cam.lookAt(PODIUM.x, .95, PODIUM.z); if (cam.fov !== 42) { cam.fov = 42; cam.updateProjectionMatrix(); } shadows(PODIUM.x, PODIUM.z, 12); key.position.set(PODIUM.x + 1, 3, PODIUM.z + 4.5); key.intensity = 14; }
+  else if (mode === 'select') { if (hit('KeyD', 'ArrowRight') || pb(15)) pick(choice + 1); if (hit('KeyA', 'ArrowLeft') || pb(14)) pick(choice - 1); if (hit('Enter', 'KeyE') || pb(0)) choose(); line.forEach((r, i) => { const s = i === choice; r.root.position.z = damp(r.root.position.z, PODIUM.z + (s ? .7 : 0), 7, dt); if (s) poseFight(r, { state: 'idle', x: r.root.position.x, y: 0, z: r.root.position.z, fx: .3, fz: 1, mx: 0, side: 0, t: 0 }, dt); else { poseRoam(r, 0, dt); r.root.rotation.y = 0; r.yaw = 0; } }); cam.position.set(PODIUM.x + Math.sin(T * .3) * .25, 1.4, PODIUM.z + 1.2 + line.length * 1.02 * Math.max(1, 1.68 / cam.aspect)); cam.lookAt(PODIUM.x, .72, PODIUM.z); if (cam.fov !== 42) { cam.fov = 42; cam.updateProjectionMatrix(); } shadows(PODIUM.x, PODIUM.z, 12); key.position.set(PODIUM.x + 1, 3, PODIUM.z + 4.5); key.intensity = 14; }
   else if (mode === 'roam') roam(dt); else if (mode === 'vs' || mode === 'fight') fightStep(dt); else if (mode === 'result' || mode === 'wait') { if (mode === 'wait') ; else if (ok() && document.activeElement?.tagName !== 'BUTTON') $('#result nav button')?.click(); else if (back()) $('#result nav').lastChild?.click(); if (fight) { poseFight(me, fight.m.f[0], dt); if (fight.n.rig.root.visible) poseFight(fight.n.rig, fight.m.f[1], dt); fightCam(dt); } } else if (mode === 'ending') endStep(dt);
-  for (const n of Object.values(npcs)) { const inF = fight && fight.n === n, gone = n.o.ambush && beat(n.o); n.beam.visible = !fight && !beat(n.o) && unlocked(n.o); if (n.o.boss && save.champ) n.beam.visible = false; n.ring.visible = (!fight || inF && fight.x === n.x) && unlocked(n.o); if (inF || mode === 'ending') continue; const d = Math.hypot(n.x - cam.position.x, n.z - cam.position.z); n.rig.root.visible = !fight && d < 110 && !gone; if (n.rig.root.visible && !overlay) { const f = Math.hypot(n.x - pos.x, n.z - pos.z) < 14, w = f ? Math.atan2(pos.x - n.x, pos.z - n.z) : Math.sin(T * .2 + n.x) * 2; n.rig.root.rotation.y += ang(w, n.rig.root.rotation.y) * Math.min(1, dt * 4); n.rig.root.position.set(n.x, 0, n.z); poseRoam(n.rig, 0, dt, 'walk', f); } }
-  if (!overlay && !fight) strollers(dt); people.all.forEach(m => m.visible = !fight); if (!fight) people.update(dt, T); const cw = !!fight; crowd.all.forEach(m => m.visible = cw); if (cw) crowd.update(dt, T);
+  cam.getWorldDirection(camDir); for (const n of Object.values(npcs)) { const inF = fight && fight.n === n, gone = n.o.ambush && beat(n.o); n.beam.visible = !fight && !beat(n.o) && unlocked(n.o); if (n.o.boss && save.champ) n.beam.visible = false; n.ring.visible = (!fight || inF && fight.x === n.x) && unlocked(n.o); if (inF || mode === 'ending') continue; const d = Math.hypot(n.x - cam.position.x, n.z - cam.position.z); n.rig.root.visible = !fight && !gone && !(mode === 'select' && Math.hypot(n.x - PODIUM.x, n.z - PODIUM.z) < 25 && n.z > PODIUM.z - 12) && (d < 6 || d < 85 && (n.x - cam.position.x) * camDir.x + (n.z - cam.position.z) * camDir.z > 0); if (n.rig.root.visible && !overlay) { const f = Math.hypot(n.x - pos.x, n.z - pos.z) < 14, w = f ? Math.atan2(pos.x - n.x, pos.z - n.z) : Math.sin(T * .2 + n.x) * 2; n.rig.root.rotation.y += ang(w, n.rig.root.rotation.y) * Math.min(1, dt * 4); n.rig.root.position.set(n.x, 0, n.z); poseRoam(n.rig, 0, dt, 'walk', f); } }
+  if (!overlay && !fight) strollers(dt); if (mode === 'select') for (const p of people.p) if (Math.hypot(p.x - PODIUM.x, p.z - PODIUM.z - 4) < 15) p.on = false; people.all.forEach(m => m.visible = !fight); if (!fight) people.update(dt, T); const cw = !!fight; crowd.all.forEach(m => m.visible = cw); if (cw) crowd.update(dt, T);
+  sun.shadow.autoUpdate = false; if (mode !== 'roam' || (tickN = !tickN)) sun.shadow.needsUpdate = true; // walking about, shadows refresh every other frame
   updateFx(dt); world.update(dt, T, cam); pressed.clear();
 }
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; const dt = Math.min(raw, .05); if (window.__hold) return; update(dt); composer.render();
-  frames++; if (document.visibilityState === 'visible' && raw < .5 && raw > .032) slowFrames++; if (frames > 150) { if (mode !== 'loading') { if (slowFrames > 105 && quality > 0) { quality--; resize(); } else if (slowFrames < 4 && quality < 2 && bumps < 2) { bumps++; quality++; resize(); } } frames = slowFrames = 0; }
+  frames++; if (document.visibilityState === 'visible' && raw < .5 && raw > .027) slowFrames++; if (frames > 150) { if (mode !== 'loading') { if (slowFrames > 105 && quality > 0) { quality--; resize(); } else if (slowFrames < 4 && quality < 2 && bumps < 2) { bumps++; quality++; resize(); } } frames = slowFrames = 0; }
 }
 if (import.meta.env.DEV) window.__lk = { get s() { return { mode, pos, hero, save, fight, near, quality, T, npcs, me, cam, world, choice }; }, info: () => renderer.info, go: (x, z, y = 0) => { pos.set(x, 0, z); hero.camYaw = hero.yaw = y; snap = true; }, fight: id => { const o = OPPONENTS.find(q => q.id === id); if (fight) endFight(); pos.set(o.venue.pos[0] - 3, 0, o.venue.pos[1]); startFight(o, ...o.venue.pos, o.venue.r); }, begin: id => begin([...PLAYERS, ...OPPONENTS].find(p => p.id === id)), adv: (s, keys = []) => { for (let t = 0; t < s; t += 1 / 60) { keys.forEach(k => { down.add(k); if (t === 0) pressed.add(k); }); update(1 / 60); } keys.forEach(k => down.delete(k)); composer.render(); }, ambush, ending: () => { fight || window.__lk.fight('bella'); ending(); }, OPPONENTS, cam, press: k => pressed.add(k), render: () => composer.render() };
 boot().catch(e => { console.error(e); $('#loadmsg').textContent = 'It\'s gone wrong: ' + e.message; });
