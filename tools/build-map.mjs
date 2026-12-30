@@ -1,8 +1,11 @@
 // Turns the raw OpenStreetMap extract into the compact city file the game loads.
 //   refresh raw data:  curl --data-urlencode "data@tools/query.overpassql" https://overpass-api.de/api/interpreter -o data/osm-raw.json
+//   refresh heights:   tools/fetch-lidar.sh
 //   then:              npm run map
 // World space: metres, x = east, z = south, origin near the Strand.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { readTiff, sampler } from './lidar.mjs';
+import { landGrid, roofZones } from './relief.mjs';
 
 const LAT0 = 53.4025, LON0 = -2.9915, KX = 66375, KZ = 111290;
 const raw = JSON.parse(readFileSync(new URL('../data/osm-raw.json', import.meta.url)));
@@ -71,6 +74,11 @@ const inBox = ([x, z], a, b, c, d) => x > a && x < b && z > c && z < d;
 const SHAPES = new Set(['dome', 'onion', 'pyramidal', 'cone', 'gabled', 'hipped', 'round', 'skillion', 'half-hipped', 'mansard', 'gambrel']);
 const els = raw.elements;
 const buildings = [], roads = [], water = [], greens = [], piers = [];
+for (const e of els) { const t = e.tags || {}; if (t.natural === 'water' || t.waterway === 'dock') for (const p of polys(e)) water.push({ o: p.o.flat(), ...(p.h.length ? { i: p.h.map(r => r.flat()) } : {}) }); }
+const coast = els.find(e => e.tags?.natural === 'coastline').geometry.map(xy).filter(p => p[1] > -1600 && p[1] < 1600);
+// Measured heights. The two metre nudge is what best lines the survey up with the mapped walls.
+const dsm = sampler(readTiff(new URL('../data/lidar/dsm.tif', import.meta.url)), 0, 2), dtm = sampler(readTiff(new URL('../data/lidar/dtm.tif', import.meta.url)), 0, 2);
+const land = landGrid(dtm, water, coast), roofY = (x, z) => dsm(x, z) - land.ref; let measured = 0, guessed = 0;
 const parts = [];
 
 for (const e of els) {
@@ -95,6 +103,7 @@ for (const e of els) {
     const a = Math.abs(area(p.o)), c = centre(p.o);
     if (a < 6) continue;
     const mine = parts.filter(q => q.e !== e && (inside(q.p.o[0], p.o) || inside(q.c, p.o)));
+    const g0 = land.around(p.o); for (const q of mine) q.y = g0;
     const cover = mine.filter(q => q.m < 1.5).reduce((s, q) => s + q.a, 0) / a;
     if (cover > 0.45 && mine.some(q => q.h > 12 || cover > 0.8)) { mine.forEach(q => usedParts.add(q)); continue; }
     const r = hash(e.id);
@@ -109,12 +118,16 @@ for (const e of els) {
     let s = BRICK.has(e.id) ? 1 : l1 ? (r < 0.45 ? 2 : r < 0.75 ? 0 : 1) : old ? (r < 0.62 ? 0 : r < 0.86 ? 1 : 2) : (r < 0.55 ? 1 : r < 0.8 ? 2 : 0);
     if (/hotel|office|retail/.test(t.building) && r > 0.5 && !BRICK.has(e.id)) s = 2;
     if (STONE[e.id]) s = 0;
-    if (inBox(c, -240, 60, 130, 430)) { s = 1; if (a > 500) h = 21; } // Royal Albert Dock is all brick
-    let k;
-    if (SHAPES.has(t['roof:shape'])) k = t['roof:shape'];
-    else if (!HEIGHT[e.id] && s !== 2 && p.o.length <= 7 && !p.h.length && a < 500 && h < 22 && a > 60) k = 'hipped';
-    const shop = (l1 || old || inBox(c, 330, 763, -520, -150)) && a > 70 && h > 7;
-    push(p, { h: r1(h), s, ...(k ? { r: k, rh: num(t['roof:height']) ?? r1(2 + r * 1.6) } : {}), ...(shop && !STONE[e.id] ? { g: 1 } : {}), ...(STONE[e.id] ? { c: STONE[e.id] } : {}), ...(t.name ? { n: t.name } : {}), id: e.id });
+    if (inBox(c, -240, 60, 130, 430)) s = 1; // Royal Albert Dock is all brick
+    const shop = (l1 || old || inBox(c, 330, 763, -520, -150)) && a > 70;
+    const base = { s, y: g0[0], ...(STONE[e.id] ? { c: STONE[e.id] } : {}), ...(t.name ? { n: t.name } : {}), id: e.id }, shape = SHAPES.has(t['roof:shape']) ? t['roof:shape'] : undefined;
+    const relief = HEIGHT[e.id] && mine.length > 5 ? null : roofZones(p, a, roofY, g0, shape);
+    if (relief) {
+      measured++; for (const z of relief) push(z.p, { ...base, h: r1(z.top - g0[0]), ...(z.r ? { r: z.r, rh: r1(z.rh) } : {}), ...(z.inner?.length ? { q: z.inner } : {}), ...(shop && !STONE[e.id] && z.top - g0[0] > 6 ? { g: 1 } : {}) });
+    } else {
+      guessed++; h += g0[1] - g0[0]; let k = shape; if (!k && !HEIGHT[e.id] && s !== 2 && p.o.length <= 7 && !p.h.length && a < 500 && h < 22 && a > 60) k = 'hipped';
+      push(p, { ...base, h: r1(h), ...(k ? { r: k, rh: num(t['roof:height']) ?? r1(2 + r * 1.6) } : {}), ...(shop && !STONE[e.id] && h > 7 ? { g: 1 } : {}) });
+    }
   }
 }
 for (const q of parts) {
@@ -122,8 +135,9 @@ for (const q of parts) {
   if (own) continue; // already emitted as a building
   const k = SHAPES.has(t['roof:shape']) ? t['roof:shape'] : undefined;
   const stone = /^#/.test(t['building:colour'] || '') ? t['building:colour'] : undefined;
+  const y = q.y || land.around(q.p.o), up = y[1] - y[0];
   push(q.p, {
-    h: r1(q.h), ...(q.m ? { m: r1(q.m) } : {}), s: q.h - q.m > 9 && q.a > 60 ? 0 : 3,
+    y: y[0], h: r1(q.h + up), ...(q.m ? { m: r1(q.m + up) } : {}), s: q.h - q.m > 9 && q.a > 60 ? 0 : 3,
     ...(k ? { r: k, rh: num(t['roof:height']) ?? r1(Math.min(q.h - q.m, Math.sqrt(q.a) * 0.4)) } : {}),
     ...(t['roof:direction'] && num(t['roof:direction']) !== undefined ? { rd: num(t['roof:direction']) } : {}),
     ...(stone ? { c: stone } : {}), ...(/^#/.test(t['roof:colour'] || '') ? { rc: t['roof:colour'] } : {}),
@@ -139,8 +153,8 @@ for (const e of els) {
     const p = clean(e.geometry.map(xy)); if (p.length < 2) continue;
     const isArea = t.area === 'yes';
     const lanes = num(t.lanes);
-    const kind = /footway|path|steps|cycleway/.test(t.highway) ? 2 : t.highway === 'pedestrian' ? 1 : 0;
-    roads.push({ p: p.flat(), w: kind === 0 && lanes ? Math.max(WIDTH[t.highway], lanes * 3.2) : WIDTH[t.highway], k: kind, ...(isArea ? { a: 1 } : {}), ...(t.name ? { n: t.name } : {}), ...(t.oneway === 'yes' ? { o: 1 } : {}) });
+    const kind = /footway|path|steps|cycleway/.test(t.highway) ? 2 : t.highway === 'pedestrian' ? 1 : 0, small = t.highway === 'service';
+    roads.push({ p: p.flat(), w: num(t.width) > 1.5 && num(t.width) < 30 ? num(t.width) : t.service === 'alley' ? 3 : kind === 0 && lanes ? r1(lanes * 3.2 + (lanes < 2 ? 1 : 0)) : WIDTH[t.highway], k: kind, ...(isArea ? { a: 1 } : {}), ...(t.name ? { n: t.name } : {}), ...(t.oneway === 'yes' ? { o: 1 } : {}), ...(small ? { v: 1 } : {}), ...(lanes > 1 ? { l: lanes } : {}), ...(t.footway === 'crossing' ? { x: 1 } : {}), ...(t.highway === 'steps' ? { st: 1 } : {}) });
   }
   if (t.man_made === 'pier') {
     const p = clean(e.geometry.map(xy)), closed = e.geometry.length > 3 && e.geometry[0].lat === e.geometry.at(-1).lat && e.geometry[0].lon === e.geometry.at(-1).lon;
@@ -149,11 +163,10 @@ for (const e of els) {
 }
 for (const e of els) {
   const t = e.tags || {};
-  if (t.natural === 'water' || t.waterway === 'dock') for (const p of polys(e)) water.push({ o: p.o.flat(), ...(p.h.length ? { i: p.h.map(r => r.flat()) } : {}) });
   if (/^(park|garden)$/.test(t.leisure || '') || t.landuse === 'grass') for (const p of polys(e)) greens.push({ o: p.o.flat() });
 }
-const coast = els.find(e => e.tags?.natural === 'coastline').geometry.map(xy).filter(p => p[1] > -1600 && p[1] < 1600);
 
-const city = { attribution: '© OpenStreetMap contributors (ODbL)', buildings, roads, water, greens, piers, coast: coast.flat() };
-writeFileSync(new URL('../public/city.json', import.meta.url), JSON.stringify(city));
+const city = { attribution: '© OpenStreetMap contributors (ODbL). Heights © Environment Agency copyright and/or database right (OGL v3)', land: land.head, buildings, roads, water, greens, piers, coast: coast.flat() };
+writeFileSync(new URL('../public/city.json', import.meta.url), JSON.stringify(city)); writeFileSync(new URL('../public/land.bin', import.meta.url), Buffer.from(land.bytes().buffer));
+console.log('roofs measured', measured, 'guessed', guessed);
 console.log(Object.fromEntries(Object.entries(city).map(([k, v]) => [k, v.length])), (JSON.stringify(city).length / 1024 | 0) + ' KB', 'parts used', usedParts.size, 'of', parts.length);

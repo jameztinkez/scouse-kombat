@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Hand-made details the map data can't give us.
 export function buildLandmarks(scene, world, { cutaway, R, pairs }) {
-  const { city } = world, anim = [];
+  const { city } = world, anim = [], gy = (x, z) => world.groundY(x, z);
   const M = (c, o = {}) => cutaway(new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o }));
   const add = (geo, mat, x = 0, y = 0, z = 0, parent = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
 
@@ -17,11 +17,11 @@ export function buildLandmarks(scene, world, { cutaway, R, pairs }) {
   }
   const ft = new THREE.CanvasTexture(face); ft.colorSpace = THREE.SRGBColorSpace;
   const clockMat = cutaway(new THREE.MeshStandardMaterial({ map: ft, emissiveMap: ft, emissive: '#ffe2ae', emissiveIntensity: 0.9 }));
-  for (const b of city.buildings.filter(b => b.m === 59 && b.h === 69)) {
+  for (const b of city.buildings.filter(b => b.m > 58 && b.m < 62 && b.h - b.m > 9 && b.h - b.m < 11 && b.o[0] > -345 && b.o[0] < -230 && b.o[1] < -320 && b.o[1] > -420)) {
     const p = pairs(b.o), cx = p.reduce((s, q) => s + q[0], 0) / p.length, cz = p.reduce((s, q) => s + q[1], 0) / p.length;
     p.map((q, i) => { const n = p[(i + 1) % p.length]; return { L: Math.hypot(n[0] - q[0], n[1] - q[1]), x: (q[0] + n[0]) / 2, z: (q[1] + n[1]) / 2 }; }).sort((a, c) => c.L - a.L).slice(0, 4).forEach(e => {
       const a = Math.atan2(e.x - cx, e.z - cz), r = Math.hypot(e.x - cx, e.z - cz) + .15;
-      const m = add(new THREE.CircleGeometry(3.8, 40), clockMat, cx + Math.sin(a) * r, 64, cz + Math.cos(a) * r); m.rotation.y = a;
+      const m = add(new THREE.CircleGeometry(3.8, 40), clockMat, cx + Math.sin(a) * r, b.y + (b.m + b.h) / 2, cz + Math.cos(a) * r); m.rotation.y = a;
     });
   }
   const birdMat = M('#5fa394', { roughness: 0.45, metalness: 0.55, side: THREE.DoubleSide });
@@ -38,11 +38,11 @@ export function buildLandmarks(scene, world, { cutaway, R, pairs }) {
     const merged = mergeGeometries(G.map(q => q.toNonIndexed())); const m = new THREE.Mesh(merged, birdMat); m.castShadow = true; g.add(m); return g;
   };
   // Bella watches the river, Bertie watches the city.
-  [[-319.4, -354, -Math.PI / 2 - .4], [-258, -391, Math.PI / 2 - .4]].forEach(([x, z, r]) => { const b = bird(); b.position.set(x, 98, z); b.rotation.y = r; b.scale.setScalar(1.25); scene.add(b); });
+  [[-319.4, -354, -Math.PI / 2 - .4], [-258, -391, Math.PI / 2 - .4]].forEach(([x, z, r]) => { const b = bird(); b.position.set(x, world.topY(x, z), z); b.rotation.y = r; b.scale.setScalar(1.25); scene.add(b); });
 
   // ---- Wheel ----
   {
-    const w = new THREE.Group(); w.position.set(38, 31, 471); w.rotation.y = 0.25; scene.add(w);
+    const w = new THREE.Group(); w.position.set(38, 31 + gy(38, 471), 471); w.rotation.y = 0.25; scene.add(w);
     const spin = new THREE.Group(); w.add(spin);
     const white = M('#e9ecf2', { roughness: .4 }), glow = cutaway(new THREE.MeshStandardMaterial({ color: '#111', emissive: '#c02cff', emissiveIntensity: 2.4 }));
     for (const z of [-1.3, 1.3]) { add(new THREE.TorusGeometry(27, .28, 6, 84), white, 0, 0, z, spin); add(new THREE.TorusGeometry(25.6, .1, 5, 84), glow, 0, 0, z, spin); }
@@ -62,23 +62,23 @@ export function buildLandmarks(scene, world, { cutaway, R, pairs }) {
       const q = dock[(i + 1) % dock.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
       for (let d = 3; d < L - 1; d += 5.6) for (const s of [1, -1]) {
         const nx = (q[1] - p[1]) / L * s, nz = -(q[0] - p[0]) / L * s, x = p[0] + (q[0] - p[0]) * d / L, z = p[1] + (q[1] - p[1]) * d / L;
-        if (!world.wet(x + nx * 1.5, z + nz * 1.5) && [3, 5, 7].some(k => world.solid(x + nx * k, z + nz * k))) { cols.push([x + nx * .9, z + nz * .9]); break; }
+        if (!world.wet(x + nx * 1.5, z + nz * 1.5) && [2, 3, 5, 7].some(k => world.solid(x + nx * k, z + nz * k))) { cols.push([x + nx * .9, z + nz * .9]); break; }
       }
     });
     if (cols.length) {
       const g = mergeGeometries([new THREE.CylinderGeometry(.55, .6, 4.6, 14).translate(0, 2.3, 0), new THREE.CylinderGeometry(.8, .6, .4, 14).translate(0, 4.8, 0), new THREE.CylinderGeometry(.7, .8, .35, 14).translate(0, .17, 0)]);
-      const m = new THREE.InstancedMesh(g, M('#b8361f', { roughness: .45 }), cols.length), o = new THREE.Object3D(); cols.forEach(([x, z], i) => { o.position.set(x, 0, z); o.updateMatrix(); m.setMatrixAt(i, o.matrix); world.block(x, z, .6, 5); }); m.castShadow = true; m.frustumCulled = false; scene.add(m);
+      const m = new THREE.InstancedMesh(g, M('#b8361f', { roughness: .45 }), cols.length), o = new THREE.Object3D(); cols.forEach(([x, z], i) => { o.position.set(x, gy(x, z), z); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = true; m.frustumCulled = false; scene.add(m);
     }
   }
   // Pump House chimney
-  add(new THREE.CylinderGeometry(1, 1.6, 30, 16), M('#8e4636'), -44, 15, 82); world.block(-44, 82, 1.6, 30);
+  add(new THREE.CylinderGeometry(1, 1.6, 30, 16), M('#8e4636'), -44, 15 + gy(-44, 82), 82); world.block(-44, 82, 1.6, 30);
 
   // ---- The two cathedrals, on the ridge at either end of Hope Street ----
   {
-    const st = M('#8c5548', { roughness: 1 }), a = new THREE.Group(); a.position.set(1215, 0, 567); a.rotation.y = .3; scene.add(a);
+    const st = M('#8c5548', { roughness: 1 }), a = new THREE.Group(); a.position.set(1215, 36, 567); a.rotation.y = .3; scene.add(a);
     add(new THREE.BoxGeometry(60, 45, 190), st, 0, 42, 0, a); add(new THREE.BoxGeometry(32, 80, 32), st, 0, 85, 0, a); add(new THREE.CylinderGeometry(13, 16, 14, 8), st, 0, 130, 0, a);
     for (const [x, z] of [[-14, -14], [14, -14], [-14, 14], [14, 14]]) add(new THREE.ConeGeometry(2.4, 16, 6), st, x, 131, z, a);
-    const c = new THREE.Group(); c.position.set(1507, 20, -245); scene.add(c); const wm = M('#d9d6d0');
+    const c = new THREE.Group(); c.position.set(1507, 58, -245); scene.add(c); const wm = M('#d9d6d0');
     add(new THREE.ConeGeometry(48, 34, 16, 1), wm, 0, 27, 0, c); add(new THREE.CylinderGeometry(12, 13, 26, 16), M('#6a7fb0', { emissive: '#4060d0', emissiveIntensity: .5 }), 0, 50, 0, c);
     for (let i = 0; i < 16; i++) { const t = i * Math.PI / 8; add(new THREE.ConeGeometry(.9, 26, 4), wm, Math.cos(t) * 12.5, 75, Math.sin(t) * 12.5, c); const b = add(new THREE.BoxGeometry(1.6, 54, 1.6), wm, Math.cos(t) * 35, 20, Math.sin(t) * 35, c); b.rotation.set(Math.sin(t) * -.75, 0, Math.cos(t) * .75); }
   }
@@ -89,7 +89,7 @@ export function buildLandmarks(scene, world, { cutaway, R, pairs }) {
     const cols = ['#f4f1e8', '#e2432e', '#2456a8', '#f2c12e', '#17181c'];
     add(new THREE.BoxGeometry(11, 4, 44), M('#1b1c22'), 0, 0, 0, f); add(new THREE.BoxGeometry(10, 3.4, 34), M(cols[0]), 0, 3.7, 0, f); add(new THREE.BoxGeometry(8.4, 2.8, 22), M(cols[0], { emissive: '#ffcf8a', emissiveIntensity: .25 }), 0, 6.8, 1, f); add(new THREE.BoxGeometry(7, 2.6, 6), M(cols[0]), 0, 9.4, 7, f); add(new THREE.CylinderGeometry(1.5, 1.7, 6, 12), M(cols[1]), 0, 10, -3, f);
     for (let i = 0; i < 12; i++) { const s = add(new THREE.BoxGeometry(11.2, 1.5, 2), M(cols[i % 5]), 0, .5 + (i % 3), -20 + i * 3.6, f); s.rotation.x = .8; }
-    anim.push((dt, t) => { const a = t * .012; f.position.set(-800 + Math.cos(a) * 330, -1.3 + Math.sin(t) * .15, -180 + Math.sin(a) * 520); f.rotation.y = Math.atan2(-Math.sin(a) * 330, Math.cos(a) * 520); f.rotation.z = Math.sin(t * .7) * .02; });
+    anim.push((dt, t) => { const a = t * .012; f.position.set(-800 + Math.cos(a) * 330, -1.9 + Math.sin(t) * .15, -180 + Math.sin(a) * 520); f.rotation.y = Math.atan2(-Math.sin(a) * 330, Math.cos(a) * 520); f.rotation.z = Math.sin(t * .7) * .02; });
   }
 
   // ---- Seagulls. Guard your chips. ----
@@ -98,7 +98,7 @@ export function buildLandmarks(scene, world, { cutaway, R, pairs }) {
     const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.16, 0, 0, .18, .8, .04, 0, .8, .04, 0, 0, 0, .18, .8, .04, .02], 3)); wing.computeVertexNormals();
     const b = new THREE.InstancedMesh(new THREE.SphereGeometry(.15, 6, 5).scale(.8, .7, 2.2), body, N), l = new THREE.InstancedMesh(wing, body, N), r = new THREE.InstancedMesh(wing, body, N);
     const spots = [[-330, -260], [-78, 247], [-180, 34], [190, -80], [-90, 450], [28, -500], [300, -400]];
-    const gulls = Array.from({ length: N }, (_, i) => { const s = spots[i % spots.length]; return { x: s[0], z: s[1], r: 8 + R() * 45, y: 9 + R() * 26, v: (.12 + R() * .22) * (R() < .5 ? -1 : 1), p: R() * 7 }; });
+    const gulls = Array.from({ length: N }, (_, i) => { const s = spots[i % spots.length]; return { x: s[0], z: s[1], r: 8 + R() * 45, y: gy(s[0], s[1]) + 12 + R() * 30, v: (.12 + R() * .22) * (R() < .5 ? -1 : 1), p: R() * 7 }; });
     const o = new THREE.Object3D(), q = new THREE.Object3D(); o.add(q);
     [b, l, r].forEach(m => { m.frustumCulled = false; scene.add(m); });
     anim.push((dt, t) => { gulls.forEach((g, i) => {

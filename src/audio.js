@@ -1,5 +1,5 @@
 // Every sound is synthesised, so there are no audio files to load or license.
-let ac, master, music, sfx, noiseBuf, mode = null, step = 0, next = 0, timer, crowdGain, muted = false;
+let windGain, windF, ac, master, music, sfx, noiseBuf, mode = null, step = 0, next = 0, timer, crowdGain, muted = false;
 const DONK = [0, 0, 3, 0, 5, 3, 0, -2], PAD = [[45, 52, 57, 60], [41, 48, 57, 60], [43, 50, 55, 59], [40, 47, 56, 59]];
 const hz = n => 440 * 2 ** ((n - 69) / 12);
 
@@ -11,15 +11,25 @@ export const audio = {
     music = ac.createGain(); music.gain.value = .3; music.connect(master); sfx = ac.createGain(); sfx.connect(master);
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const n = ac.createBufferSource(); n.buffer = noiseBuf; n.loop = true; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = .6; crowdGain = ac.createGain(); crowdGain.gain.value = 0; n.connect(f).connect(crowdGain).connect(sfx); n.start();
+    { const w = ac.createBufferSource(); w.buffer = noiseBuf; w.loop = true; windF = ac.createBiquadFilter(); windF.type = 'bandpass'; windF.frequency.value = 400; windF.Q.value = .8; windGain = ac.createGain(); windGain.gain.value = 0; w.connect(windF).connect(windGain).connect(master); w.start(); }
     timer = setInterval(schedule, 60);
   },
   toggle() { muted = !muted; if (master) master.gain.setTargetAtTime(muted ? 0 : .7, ac.currentTime, .03); if (muted) speechSynthesis?.cancel(); return muted; },
   music(m) { if (m === mode) return; mode = m; step = 0; if (ac) { next = ac.currentTime + .08; crowdGain.gain.setTargetAtTime(m === 'fight' ? .05 : 0, ac.currentTime, .5); } },
   say(text, pitch = .35, rate = .9) { if (muted || !window.speechSynthesis) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.toLowerCase()); u.lang = 'en-GB'; u.pitch = pitch; u.rate = rate; u.volume = .9; speechSynthesis.speak(u); } catch { /* no voices installed */ } },
   cheer(v = .3, t = 1.2) { if (!ac) return; const n = ac.currentTime; crowdGain.gain.cancelScheduledValues(n); crowdGain.gain.setTargetAtTime(v, n, .06); crowdGain.gain.setTargetAtTime(mode === 'fight' ? .05 : 0, n + t, .5); },
+  // air past your ears, and the whirr of a wire
+  wind(v, zip) { if (!ac) return; const t = ac.currentTime; windGain.gain.setTargetAtTime(Math.min(.34, v * v * .0005 + (zip ? .12 : 0)), t, .1); windF.frequency.setTargetAtTime(zip ? 1500 + v * 60 : 260 + v * 26, t, .1); },
   play(kind) {
     if (!ac) return; const t = ac.currentTime;
     switch (kind) {
+      case 'step': noise(t, .045, 900 + Math.random() * 500, .09, 'lowpass'); break;
+      case 'hook': noise(t, .16, 2600, .22, 'bandpass', 900); tone(t + .1, 2300, 1700, .09, .12, 'triangle'); break;
+      case 'grab': noise(t, .07, 1100, .2, 'lowpass'); break;
+      case 'bins': noise(t, .35, 700, .8, 'lowpass'); noise(t + .03, .3, 3500, .25, 'highpass'); tone(t, 110, 50, .18, .5, 'sine'); break;
+      case 'spot': tone(t, 740, 740, .1, .16, 'square'); tone(t + .11, 988, 988, .2, .16, 'square'); break;
+      case 'tell': tone(t, 1250, 1500, .09, .13, 'triangle'); break;
+      case 'view': [52, 59, 64, 68, 71, 76, 83].forEach((n, i) => tone(t + i * .13, hz(n + 12), hz(n + 12), 1.6, .13, 'triangle')); break;
       case 'swing': noise(t, .11, 1700, .16, 'bandpass', 600); break;
       case 'hit': noise(t, .09, 2300, .5, 'lowpass'); tone(t, 170, 55, .13, .6, 'sine'); break;
       case 'heavy': noise(t, .2, 1500, .85, 'lowpass'); tone(t, 140, 34, .3, 1, 'sine'); noise(t, .03, 6000, .4, 'highpass'); break;

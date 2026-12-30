@@ -1,22 +1,21 @@
 # Scouse Kombat
 
-A 3D browser fighting game set in Liverpool city centre. Wander the real streets from the Echo Arena, past the Royal Albert Dock and Pier Head, up to the Town Hall and Dale Street and across to Liverpool ONE. At every landmark somebody thinks they're hard. Pick Joe, Mic, James, Jay, Ann or Brian, batter all of them, then face Bella the Liver Bird and claim the glory.
+A 3D browser game set in the real Liverpool city centre. Run it, climb it, swing off it, dive into its bins, and sort out fourteen people who think they're hard. Then go up the Liver Building and claim the glory.
 
 **Play it:** https://jameztinkez.github.io/scouse-kombat/
 
 ## Controls
 
-| Out and about | | In a scrap | |
+| Getting about | | Scrapping | |
 |---|---|---|---|
-| W A S D | Walk | A / D | Forward and back |
-| Shift | Scooter | W / S | Jump / crouch |
-| Drag, or left / right arrows | Look around | Q / E | Sidestep, hold to circle |
-| E | Start a fight | J, K, U | Punch, kick, uppercut |
-| M | Map, and get the bus | I | Headbutt, can't be blocked |
-| H | Moves list | L | Block |
-| N | Sound on / off | O | Special, needs half a meter |
+| W A S D | Move | J or left mouse | Punch, keep going for a combo |
+| Mouse or arrow keys | Look around | K | Boot |
+| Shift | Sprint, vault and climb | L or right mouse | Counter, when you see the red mark |
+| Space | Jump, grab ledges, lamps and wires | O | Special, when the bar's full |
+| F or right mouse | Hold to swing, let go to fly | E | Take somebody down from behind |
+| Q | Hook up to the marked ledge or lamp | C | Sneak, or let go |
 
-Needs a keyboard or a gamepad. Progress is saved in your browser.
+E also starts jobs, takes in a view and uses roof hatches. M is the map, N is sound, H is help, Esc is pause. Gamepads work too. Progress is saved in your browser.
 
 ## Run it locally
 
@@ -26,23 +25,29 @@ npm run dev
 npm test
 ```
 
-## Add a fighter
+## Add somebody to scrap with
 
-Add one entry to [`src/roster.js`](src/roster.js): name, look, stats, venue, special move and patter. They then appear on the map, in the ladder and in the fights.
+Add an entry to [`src/roster.js`](src/roster.js) (name, look, stats, place, patter) and a job for them in [`src/missions.js`](src/missions.js), which is a plain list of steps.
 
 ## How it's put together
 
-- `tools/build-map.mjs` turns an OpenStreetMap extract into `public/city.json` (`npm run map`)
-- `src/world.js`, `src/facade.js`, `src/landmarks.js`: the city, its building fronts and its landmarks
-- `src/sculpt.js`, `src/skin.js`: sculpt each fighter from their `look` in the roster, and paint their skin and clothes
-- `src/fighter.js`: skeletons and animation
-- `src/combat.js`: fight rules and opponent AI, no graphics, covered by tests
-- `src/main.js`: roaming, fights, menus and cameras
+The rules have no graphics in them, so the tests can play the game: every job, wire, leap, staircase and window is checked against the real map.
+
+- `tools/build-map.mjs` turns an OpenStreetMap extract and Environment Agency laser heights into `public/city.json` and `public/land.bin` (`tools/fetch-lidar.sh`, then `npm run map`)
+- `src/space.js`: what's solid, and how high it is
+- `src/runner.js`: running, climbing, swinging, wires, lamps and leaps
+- `src/rooms.js`, `src/interiors.js`: the buildings you can go in, as rules and as pictures
+- `src/toys.js`: works out where wires, viewpoints and safe landings can go
+- `src/scrap.js`: street fights and being spotted
+- `src/missions.js`: the jobs
+- `src/world.js`, `src/facade.js`, `src/landmarks.js`, `src/kit.js`: the city you see
+- `src/sculpt.js`, `src/skin.js`, `src/fighter.js`, `src/moves.js`: the people, their clothes and how they move
+- `src/main.js`: input, camera, menus
 
 Every push to `main` is tested, built and published to GitHub Pages.
 
 ## Credits
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database Licence. Built with [three.js](https://threejs.org). Fonts: Anton and Barlow Condensed (SIL Open Font Licence).
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database Licence. Building and ground heights © Environment Agency copyright and/or database right, from the National LIDAR Programme, under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Built with [three.js](https://threejs.org). Fonts: Anton and Barlow Condensed (SIL Open Font Licence).
 
-This is an affectionate cartoon parody. It is not endorsed by, or connected to, any of the people it pokes fun at. It is not affiliated with Mortal Kombat or its owners.
+This is an affectionate cartoon parody. It is not endorsed by, or connected to, any of the people it pokes fun at. It is not affiliated with Mortal Kombat, Assassin's Creed or their owners.
