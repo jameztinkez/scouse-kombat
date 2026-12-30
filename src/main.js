@@ -198,7 +198,7 @@ const TXT = { soft: ['Lovely. Someone\'s kebab.', 'The bins caught you. Trust th
 function heroEvents(did) {
   for (const e of r.ev.splice(0)) { did.push(e.faith ? 'faith' : e.k); const { x, y, z } = r.p;
     if (e.k === 'jump' || e.k === 'vault') audio.play('grab'); else if (e.k === 'grab' || e.k === 'ledge' || e.k === 'hop') audio.play('grab'); else if (e.k === 'hook') { audio.play('hook'); hero.ropeK = .001; hero.rope = e.a; } else if (e.k === 'nohook') { if (toastT <= 0) toast('Nothing to hook on to that way. Face a tall building.', 1.4); } else if (e.k === 'release') hero.ropeK = 0; else if (e.k === 'zip') audio.play('hook'); else if (e.k === 'lamp') { audio.play('grab'); }
-    else if (e.k === 'land') { if (e.hit > 7) { audio.play(e.hit > 16 ? 'thud' : 'step'); scrap.drop(e.hit); if (e.hit > 13) burst(x, y + .1, z, 14, '#b8ada0', 3); } } else if (e.k === 'soft') { audio.play('bins'); hero.hide = .55; for (const c of ['#6a2a8c', '#17171b', '#e8e2d0']) burst(x, y + 1.1, z, 22, c, 6, y); if (e.faith && toastT <= 0) toast(any(TXT.soft), 2); } else if (e.k === 'pounced') { scrap.haveOff(e.f); hero.shake = .3; burst(x, y + .1, z, 18, '#b8ada0', 4); audio.play('thud'); } else if (e.k === 'dive') { audio.play('gull'); hero.slow = .15; }
+    else if (e.k === 'land') { if (e.hit > 7) { audio.play(e.hit > 16 ? 'thud' : 'step'); scrap.drop(e.hit); if (e.hit > 13) burst(x, y + .1, z, 14, '#b8ada0', 3); } } else if (e.k === 'soft') { audio.play('bins'); hero.hide = .55; for (const c of ['#6a2a8c', '#17171b', '#e8e2d0']) burst(x, y + 1.1, z, 22, c, 6, y); if (e.faith && toastT <= 0) toast(any(TXT.soft), 2); } else if (e.k === 'pounced') { scrap.haveOff(e.f); hero.shake = .3; burst(x, y + .1, z, 18, '#b8ada0', 4); audio.play('thud'); } else if (e.k === 'dive') { hero.slow = .15; }
     else if (e.k === 'hurt') { audio.play('heavy'); burst(x, y + 1, z, 10, '#ffd9a0', 4); } else if (e.k === 'dead') { hero.dead = 2.4; hero.run = hero.low = false; shout(e.why === 'fall' ? 'SPLAT!' : 'BATTERED!', 1.8); audio.play('lose'); toast(any(TXT[e.why] || TXT.fight), 3); } else if (e.k === 'splash' && hero.dunk <= 0) { hero.dunk = 1.6; audio.play('splash'); burst(x, -1.5, z, 70, '#cfe6f2', 9, -3); toast(any(TXT.splash)); }
     else if (e.k === 'in') { $('#street span').textContent = e.room.name; $('#street small').textContent = 'INSIDE'; streetT = 1; }
   }
@@ -311,10 +311,12 @@ function openMap() {
 }
 function openHelp() { overlay = 'help'; document.exitPointerLock?.(); show('help'); } function openPause() { if (overlay) return; overlay = 'pause'; down.clear(); audio.wind(0); document.exitPointerLock?.(); show('pause'); $('#pause [data-a=quit]').style.display = job ? '' : 'none'; }
 function closeOverlay() { overlay = null; show('roam'); pressed.clear(); lock(); }
-$('#pause nav').onclick = e => { const a = e.target.dataset?.a; if (!a) return; audio.play('ui'); if (a === 'resume') closeOverlay(); else if (a === 'help') openHelp(); else if (a === 'map') openMap(); else if (a === 'sound') e.target.textContent = audio.toggle() ? 'SOUND: OFF' : 'SOUND: ON'; else if (a === 'quit') { endJob(); closeOverlay(); toast('Dropped it. They\'ll still be there.', 2); } else fade(goTitle); };
+$('#pause nav').onclick = e => { const a = e.target.dataset?.a; if (!a) return; audio.play('ui'); if (a === 'resume') closeOverlay(); else if (a === 'help') openHelp(); else if (a === 'map') openMap(); else if (a === 'music') { save.quiet = !save.quiet; persist(); tunes(); } else if (a === 'sound') e.target.textContent = audio.toggle() ? 'ALL SOUND: OFF' : 'ALL SOUND: ON'; else if (a === 'quit') { endJob(); closeOverlay(); toast('Dropped it. They\'ll still be there.', 2); } else fade(goTitle); };
 
 for (const b of document.querySelectorAll('.shut')) b.onclick = () => { audio.play('ui'); closeOverlay(); };
 if (PHONE) fingers(true);
+
+const tunes = () => { audio.tunes(!save.quiet); $('#pause [data-a=music]').textContent = save.quiet ? 'MUSIC: OFF' : 'MUSIC: ON'; }; tunes();
 
 // ---------- glory ----------
 let endT = 0, endI = -1; const SCRIPT = [[0, 'BELLA\'S DOWN!', 'The whole waterfront goes quiet'], [3.2, 'DO YOU KNOW WHO I AM?', 'you ask the crowd'], [6, 'WHO?', 'shouts the crowd'], [8, 'WHO?!', 'shouts Birkenhead'], [10, 'I\'M THE HARD KNOCK!', 'you tell them'], [12.8, TITLE + '!', 'roars every last one of them'], [18, 'THE GLORY WAGON IS YOURS', 'And a golden rope to go with it. Press Enter to get back on the roofs.']];
