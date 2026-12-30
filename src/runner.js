@@ -157,6 +157,16 @@ export class Runner {
 
   // ---- leap of faith ----
   leap(i) { const { p } = this, m = len(i.mx, i.mz), fx = m ? i.mx / m : Math.sin(this.yaw), fz = m ? i.mz / m : Math.cos(this.yaw); for (const l of this.leaps) { if (len(l.from[0] - p.x, l.from[1] - p.z) > l.r || p.y < l.y - 4) continue; const dx = l.to.x - p.x, dz = l.to.z - p.z, d = len(dx, dz) || 1; if ((dx * fx + dz * fz) / d < .25) continue; const y1 = this.s.topY(l.to.x, l.to.z); this.go('dive', { from: { ...p }, to: [l.to.x, y1, l.to.z], b: l.to, dur: 1.1 + Math.sqrt(2 * Math.max(4, p.y - y1) / G) * .95 }); this.yaw = Math.atan2(dx, dz); this.emit('dive'); return true; } return false; }
+  // off the roof and on to somebody's head. The arc has to clear the building, so you need to be near the edge
+  leapOn(f) {
+    const { p } = this, d = len(f.x - p.x, f.z - p.z), drop = p.y - f.y; if (this.room || f.room || drop < 2.6 || drop > 48 || d > Math.min(24, 5 + drop)) return null; const hop = 2.2;
+    for (let k = .08; k < .97; k += .04) if (this.s.topY(p.x + (f.x - p.x) * k, p.z + (f.z - p.z) * k) > p.y + hop * 4 * k * (1 - k) - drop * k * k + .15) return null; return { d, drop, hop };
+  }
+  pounce(f) { const a = this.leapOn(f); if (!a) return false; if (this.state === 'swing') this.emit('release'); this.go('pounce', { from: { ...this.p }, f, hop: a.hop, dur: clamp(Math.sqrt(2 * a.drop / G) * .95, .5, 1.7) }); this.v.x = this.v.z = 0; this.emit('jump'); return true; }
+  do_pounce(dt) {
+    const { p, from: a, f } = this, k = Math.min(1, this.t / this.dur), y = p.y; p.x = a.x + (f.x - a.x) * k; p.z = a.z + (f.z - a.z) * k; p.y = a.y + this.hop * 4 * k * (1 - k) + (f.y - a.y) * k * k; this.v.y = (p.y - y) / dt; this.turn(f.x - a.x, f.z - a.z, dt, 16);
+    if (k >= 1) { p.x -= Math.sin(this.yaw) * .5; p.z -= Math.cos(this.yaw) * .5; p.y = this.s.topY(p.x, p.z); Object.assign(this.v, { x: 0, y: 0, z: 0 }); this.go('ground'); this.emit('pounced', { f }); }
+  }
   do_dive(dt) { const { p, from: f, to } = this, k = Math.min(1, this.t / this.dur), e = 1 - (1 - k) ** 1.6; p.x = f.x + (to[0] - f.x) * e; p.z = f.z + (to[2] - f.z) * e; const up = 2.4, q = k * this.dur, d = this.dur, g = 2 * (f.y - to[1] + up * 2) / (d * d); p.y = f.y + up * 2 * k - .5 * g * q * q; if (k >= 1) { p.y = to[1]; Object.assign(this.v, { x: 0, y: 0, z: 0 }); this.go('ground'); this.emit('soft', { b: this.b, faith: true }); } }
 }
 export function makeZip(a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = len(dx, dy, dz); return { a, b, L, d: [dx / L, dy / L, dz / L] }; }

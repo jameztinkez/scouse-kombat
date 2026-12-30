@@ -6,7 +6,7 @@ import { STONE, BRICK, GLASS, PLAIN, LIVER, DOCK, GEORGIAN, CONCRETE, RETAIL, CL
 
 import { Space, BOUNDS, WATER, pairs, inRing } from './space.js';
 export { BOUNDS };
-const TEX = 2.6; // ground texture pixels per metre
+const TEX = matchMedia('(hover: none) and (pointer: coarse)').matches ? 1.9 : 2.6; // ground texture pixels per metre. iPhones won't draw a picture over 16 million pixels
 
 // Deterministic randomness so the city is the same every visit.
 export function rng(seed) {

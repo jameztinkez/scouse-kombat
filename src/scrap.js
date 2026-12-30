@@ -45,8 +45,11 @@ export class Scrap {
     }
     for (const f of this.foes) this.think(f, dt, F);
   }
+  // who could we have off from up here? Whoever's nearest to where you're facing
+  below(dx, dz) { const h = this.h, { p } = h; if (!['ground', 'climb', 'air', 'swing', 'zip'].includes(h.state) || h.hp <= 0) return null; let b = null, bs = 1e9; for (const f of this.live) { if (f.state === 'launched' || p.y - f.y < 2.6 || !h.leapOn(f)) continue; const x = f.x - p.x, z = f.z - p.z, s = hyp(x, z) - 2 * (x * dx + z * dz) / (hyp(x, z) || 1); if (s < bs) { bs = s; b = f; } } return b; }
+  haveOff(f) { if (f.dead) return; this.guard = .7; this.hurt(f, f.boss ? 45 : 999, 'launched'); this.emit('takedown', { f, air: true }); }
   // you've dropped on somebody's head
-  drop(hit) { if (hit < 7) return; const { p } = this.h, f = this.live.find(f => hyp(f.x - p.x, f.z - p.z) < 2.3 && Math.abs(f.y - p.y) < 1.6); if (f) { this.hurt(f, f.boss ? 45 : 999, 'launched'); this.emit('takedown', { f, air: true }); } }
+  drop(hit) { if (hit < 7) return; const { p } = this.h, f = this.live.find(f => hyp(f.x - p.x, f.z - p.z) < 2.3 && Math.abs(f.y - p.y) < 1.6); if (f) this.haveOff(f); }
 
   think(f, dt, F) {
     const h = this.h, { p } = h, dx = p.x - f.x, dz = p.z - f.z, d = hyp(dx, dz) || 1, dy = p.y - f.y, level = Math.abs(dy) < 1.7; f.t += F; f.mx = f.side = 0;

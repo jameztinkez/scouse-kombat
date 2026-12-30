@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en-GB">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0d0a14">
 <title>Scouse Kombat</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥊</text></svg>">
 <script type="module" src="/src/main.js"></script>
@@ -19,17 +19,19 @@
     <div id="job"><b></b><p></p><em></em></div>
     <div id="tally"><b></b><span></span></div>
     <div id="boss"><b></b><div><i></i></div></div>
-    <canvas id="mini" width="220" height="220"></canvas>
+    <canvas id="mini" width="220" height="220" data-k="KeyM"></canvas>
     <div id="hp"><i></i></div><div id="meter"><i></i><span>Special ready: press O</span></div><div id="combo"></div><div id="see"></div>
     <div id="prompt"></div>
     <div id="keys"></div>
+    <div id="thumbs"><div id="stick"><i></i></div><div id="pad"><button>Jump</button><button>Swing</button><button>Hook</button><button class="gone">Punch</button><button>Sneak</button><button data-k="ShiftLeft">Run</button></div><button id="stop" data-k="Escape" aria-label="Pause">II</button></div>
   </section>
-  <section id="map" class="screen"><div class="wrap"><canvas id="big"></canvas><div id="pins"></div></div><aside><h2>THE CITY</h2><p class="hint">Click a name to mark it. Click a viewpoint you've already climbed to get the bus there. M to close.</p><ol id="list"></ol></aside></section>
-  <section id="pause" class="screen"><h2>HANG ON</h2><nav><button data-a="resume">CARRY ON</button><button data-a="help" class="alt">CONTROLS</button><button data-a="map" class="alt">MAP</button><button data-a="quit" class="alt">DROP THIS JOB</button><button data-a="title" class="alt">TITLE SCREEN</button></nav></section>
+  <section id="map" class="screen"><div class="wrap"><canvas id="big"></canvas><div id="pins"></div></div><aside><h2>THE CITY</h2><p class="hint">Click a name to mark it. Click a viewpoint you've already climbed to get the bus there. M to close.</p><ol id="list"></ol></aside><button class="shut">CLOSE</button></section>
+  <section id="pause" class="screen"><h2>HANG ON</h2><nav><button data-a="resume">CARRY ON</button><button data-a="help" class="alt">CONTROLS</button><button data-a="map" class="alt">MAP</button><button data-a="sound" class="alt">SOUND: ON</button><button data-a="quit" class="alt">DROP THIS JOB</button><button data-a="title" class="alt">TITLE SCREEN</button></nav></section>
   <section id="ending" class="screen"><div id="lines"></div></section>
-  <section id="help" class="screen"><h2>HOW TO GET ABOUT</h2><div class="cols"><dl>
-    <dt>W A S D</dt><dd>Move. Mouse or arrow keys to look</dd><dt>Shift</dt><dd>Sprint. Run at a wall and you climb it, run at a railing and you vault it</dd><dt>Space</dt><dd>Jump. Grabs ledges, lamp posts and wires on the way</dd><dt>F / right mouse</dt><dd>Hold to swing on the rope, let go to fly</dd><dt>Q</dt><dd>Hook straight up to the marked ledge or lamp</dd><dt>C</dt><dd>Sneak. Lets go of whatever you're holding</dd><dt>Purple flag</dt><dd>Jump off the plank. There are bins. Trust the bins</dd></dl><dl>
-    <dt>J / left mouse</dt><dd>Punch. Keep going for a combo</dd><dt>K</dt><dd>Boot</dd><dt>L / right mouse</dt><dd>Counter, when you see the red mark over somebody's head</dd><dt>O</dt><dd>Special move, when the blue bar's full</dd><dt>E</dt><dd>Take somebody down from behind, use doors to the roof, start a job, take in the view</dd><dt>Crowds</dt><dd>Walk slowly among people and nobody will spot you</dd><dt>M / N / Esc</dt><dd>Map, sound, pause</dd></dl></div><p class="hint">Gamepads work too. H or Esc to close.</p></section>
+  <section id="help" class="screen"><h2>HOW TO GET ABOUT</h2><div class="cols tap"><dl><dt>Left thumb</dt><dd>Move</dd><dt>Right thumb</dt><dd>Drag to look around</dd><dt>Run</dt><dd>Tap for on, tap for off. Run at a wall and you climb it</dd><dt>Sneak</dt><dd>Tap for on, tap for off</dd><dt>Jump</dt><dd>Grabs ledges, lamp posts and wires on the way</dd></dl><dl><dt>Swing</dt><dd>Hold to swing, let go to fly</dd><dt>Hook</dt><dd>Straight up to the ringed ledge or lamp</dd><dt>Counter</dt><dd>Tap when it flashes red</dd><dt>Special</dt><dd>When the blue bar's full</dd><dt>Messages</dt><dd>Tap one to do what it says. Tap the little map for the big one</dd></dl></div><div class="cols keyed"><dl>
+    <dt>W A S D</dt><dd>Move. Mouse or arrow keys to look</dd><dt>Shift</dt><dd>Run: press once for on, again for off. Run at a wall and you climb it, run at a railing and you vault it</dd><dt>Space</dt><dd>Jump. Grabs ledges, lamp posts and wires on the way</dd><dt>F / right mouse</dt><dd>Hold to swing on the rope, let go to fly</dd><dt>Q</dt><dd>Hook straight up to the marked ledge or lamp</dd><dt>C</dt><dd>Sneak: press once for on, again for off. Also lets go of whatever you're holding</dd><dt>Purple flag</dt><dd>Jump off the plank. There are bins. Trust the bins</dd></dl><dl>
+    <dt>J / left mouse</dt><dd>Punch. Keep going for a combo</dd><dt>K</dt><dd>Boot</dd><dt>L / right mouse</dt><dd>Counter, when you see the red mark over somebody's head</dd><dt>O</dt><dd>Special move, when the blue bar's full</dd><dt>E</dt><dd>Take somebody down from behind, leap on them from a roof, use doors to the roof, start a job, take in the view</dd><dt>Crowds</dt><dd>Sneak among people and nobody will spot you</dd><dt>M / N / Esc</dt><dd>Map, sound, pause</dd></dl></div><p class="hint">Gamepads work too. H or Esc to close.</p><button class="shut">CLOSE</button></section>
+  <div id="turn"><h2>TURN YER PHONE</h2><p>Sideways, la. It's a wide city.</p></div>
   <div id="shout"></div><div id="toast"></div><div id="fade"></div>
 </div>
 </body>

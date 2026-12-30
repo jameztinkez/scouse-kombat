@@ -14,6 +14,7 @@ export const audio = {
     { const w = ac.createBufferSource(); w.buffer = noiseBuf; w.loop = true; windF = ac.createBiquadFilter(); windF.type = 'bandpass'; windF.frequency.value = 400; windF.Q.value = .8; windGain = ac.createGain(); windGain.gain.value = 0; w.connect(windF).connect(windGain).connect(master); w.start(); }
     timer = setInterval(schedule, 60);
   },
+  sleep(on) { if (ac) on ? ac.suspend() : ac.resume(); },
   toggle() { muted = !muted; if (master) master.gain.setTargetAtTime(muted ? 0 : .7, ac.currentTime, .03); if (muted) speechSynthesis?.cancel(); return muted; },
   music(m) { if (m === mode) return; mode = m; step = 0; if (ac) { next = ac.currentTime + .08; crowdGain.gain.setTargetAtTime(m === 'fight' ? .05 : 0, ac.currentTime, .5); } },
   say(text, pitch = .35, rate = .9) { if (muted || !window.speechSynthesis) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.toLowerCase()); u.lang = 'en-GB'; u.pitch = pitch; u.rate = rate; u.volume = .9; speechSynthesis.speak(u); } catch { /* no voices installed */ } },

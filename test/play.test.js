@@ -44,3 +44,19 @@ test('the special answers whenever the bar is full, and says so when it is not',
     const ev = go(k, () => {}, 60); assert.ok(ev.includes('empty') && !ev.includes('special'));
   }
 });
+test('you can have them off from a roof, but not through a building', () => {
+  let tried = 0, landed = 0, reach = 0; const spots = [[376, 68], [-150, 40], [194, -556], [22, -440], [-100, -455], [210, -322], [-67, 470]];
+  for (const [sx, sz] of spots) {
+    const { hero, scrap } = world(), f = scrap.add({ x: sx, z: sz, on: false, hp: 40 }); let ok = 0;
+    for (let a = 0; a < 6.28; a += .13) for (let d = 2; d < 24; d += 1) {
+      const x = f.x + Math.sin(a) * d, z = f.z + Math.cos(a) * d; if (space.topY(x, z) - f.y < 2.6 || space.topY(x, z) - f.y > 48) continue;
+      hero.place(x, z); const g = scrap.below(0, 1); if (!g) continue; ok++; if (ok > 6) continue;
+      tried++; hero.hp = 100; hero.ev = []; assert.ok(hero.pounce(g)); let clear = true; for (let t = 0; t < 2.5 && hero.state === 'pounce'; t += DT) { hero.step(DT, none); if (hero.p.y < space.topY(hero.p.x, hero.p.z) - .6) clear = false; }
+      const hit = hero.ev.find(e => e.k === 'pounced'); if (hit && clear && hero.hp === 100 && Math.hypot(hero.p.x - f.x, hero.p.z - f.z) < 1.2) landed++;
+    }
+    if (ok) reach++;
+    if (ok) { scrap.haveOff(f); assert.ok(f.dead); assert.ok(scrap.ev.some(e => e.k === 'takedown' && e.air)); assert.equal(scrap.below(0, 1), null); }
+  }
+  console.log('rooftop leaps', landed, 'of', tried, 'from', reach, 'of', spots.length, 'spots'); assert.ok(tried > 15 && reach >= 3); assert.equal(landed, tried);
+  const { hero, scrap } = world(); scrap.add({ x: hero.p.x + 2, z: hero.p.z, on: true, hp: 40 }); assert.equal(scrap.below(1, 0), null); // same level: no leap
+});

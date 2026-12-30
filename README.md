@@ -10,10 +10,12 @@ A 3D browser game set in the real Liverpool city centre. Run it, climb it, swing
 |---|---|---|---|
 | W A S D | Move | J or left mouse | Punch, keep going for a combo |
 | Mouse or arrow keys | Look around | K | Boot |
-| Shift | Sprint, vault and climb | L or right mouse | Counter, when you see the red mark |
+| Shift | Run, vault and climb: press for on, press again for off | L or right mouse | Counter, when you see the red mark |
 | Space | Jump, grab ledges, lamps and wires | O | Special, when the bar's full |
-| F or right mouse | Hold to swing, let go to fly | E | Take somebody down from behind |
-| Q | Hook up to the marked ledge or lamp | C | Sneak, or let go |
+| F or right mouse | Hold to swing, let go to fly | E | Take somebody down from behind, or have them off from a roof |
+| Q | Hook up to the marked ledge or lamp | C | Sneak on or off, or let go |
+
+On a phone or tablet, thumb controls appear by themselves: turn it sideways.
 
 E also starts jobs, takes in a view and uses roof hatches. M is the map, N is sound, H is help, Esc is pause. Gamepads work too. Progress is saved in your browser.
 
