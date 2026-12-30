@@ -9,7 +9,7 @@ export class Foe {
   get busy() { return this.state !== 'idle'; }
 }
 export class Scrap {
-  constructor(hero, stats = {}) { this.h = hero; this.stats = { power: 1, speed: 1, hp: 1, ...stats }; this.foes = []; this.ev = []; this.a = { state: 'idle', t: 0 }; this.chain = 0; this.chainT = 0; this.meter = 0; this.gap = 1; this.count = 0; this.countT = 0; this.guard = 0; this.hidden = false; }
+  constructor(hero, stats = {}) { this.h = hero; this.stats = { power: 1, speed: 1, hp: 1, ...stats }; this.foes = []; this.ev = []; this.a = { state: 'idle', t: 0 }; this.chain = 0; this.chainT = 0; this.meter = 0; this.gap = 1; this.count = 0; this.countT = 0; this.guard = 0; this.want = 0; this.hidden = false; }
   emit(k, o = {}) { this.ev.push({ k, ...o }); }
   add(o) { const f = new Foe(o); f.y = o.y ?? this.surf(f.x, f.z, 1e3); this.foes.push(f); return f; }
   clear() { this.foes = []; this.a = { state: 'idle', t: 0 }; }
@@ -32,12 +32,15 @@ export class Scrap {
       if (a.t > m.s + m.a + m.r) this.a = { state: 'idle', t: 0 };
     } else if (a.state === 'counter' || a.state === 'quiet') { a.t += F; if (a.t > (a.state === 'quiet' ? 34 : 26)) this.a = { state: 'idle', t: 0 }; }
     else if (a.state === 'hit') { a.t += F; if (a.t > 18) this.a = { state: 'idle', t: 0 }; }
+    // the special cuts through your own punches and gets you out of a hiding; pressed a touch early, it waits
+    const mid = this.a.state === 'attack' && ['spin', 'throw', 'charge'].includes(this.a.name); this.want -= dt;
+    if (i.special && !mid) { if (this.meter >= 100) { this.want = .7; this.wanted = i.special; } else this.emit('empty'); }
+    if (this.want > 0 && foot && h.hp > 0 && !mid && this.a.state !== 'counter' && this.a.state !== 'quiet') { this.want = 0; this.meter = 0; this.strike(this.wanted, this.target(i.mx, i.mz, 9)); this.guard = .8; this.emit('special'); }
     const free = this.a.state === 'idle' || this.a.state === 'attack' && this.a.t > this.a.m.s + this.a.m.a + 2;
     if (foot && free && h.hp > 0) {
       const q = i.use && this.quiet();
       if (q) { h.yaw = Math.atan2(q.x - p.x, q.z - p.z); this.a = { state: 'quiet', t: 0, f: q }; if (q.boss) this.hurt(q, 38, 'launched'); else this.hurt(q, 999, 'quiet'); this.emit('takedown', { f: q }); }
       else if (i.counter) { const c = this.live.find(f => f.state === 'attack' && !f.landed && hyp(f.x - p.x, f.z - p.z) < 3.4); if (c) { h.yaw = Math.atan2(c.x - p.x, c.z - p.z); this.a = { state: 'counter', t: 0, name: 'upper', m: MOVES.upper, f: c }; this.hurt(c, (c.boss ? 26 : 34) * this.stats.power, 'launched'); this.meter = Math.min(100, this.meter + 14); this.guard = .5; this.emit('counter', { f: c }); } else { this.guard = .38; this.emit('guard'); } }
-      else if (i.special && this.meter >= 100) { this.meter = 0; this.strike(i.special, this.target(i.mx, i.mz, 9)); this.guard = .8; this.emit('special'); }
       else if (i.heavy) this.strike('kick', this.target(i.mx, i.mz), 1.1); else if (i.hit) { this.strike(CHAIN[this.chain % 4], this.target(i.mx, i.mz)); this.chain++; this.chainT = 1.1; }
     }
     for (const f of this.foes) this.think(f, dt, F);

@@ -32,3 +32,15 @@ for (const o of OPPONENTS) test(`mission: ${o.id}`, () => {
   }
   assert.ok(m.done, `stuck on step ${m.i} (${m.st?.do})`); assert.equal(log.length, m.job.steps.length);
 });
+test('the special answers whenever the bar is full, and says so when it is not', () => {
+  const go = (special, before, meter = 100) => {
+    const { hero, scrap } = world(), f = scrap.add({ x: -350.4, z: -300, on: true, hp: 300 }), step = i => { hero.step(DT, { ...none, ...i }); scrap.step(DT, { ...none, ...i }); }; f.wait = 99; scrap.gap = 99;
+    for (let i = 0; i < 20; i++) step({}); before({ scrap, step }); scrap.meter = meter; scrap.ev = []; step({ special }); for (let i = 0; i < 50; i++) step({}); return scrap.ev.map(e => e.k);
+  };
+  for (const k of ['spin', 'throw', 'charge']) {
+    for (const [name, before] of Object.entries({
+      idle() {}, 'mid-punch': ({ step }) => step({ hit: true }), 'mid-boot': ({ step }) => step({ heavy: true }), 'being hit': ({ scrap }) => { scrap.a = { state: 'hit', t: 0 }; }, 'in the air': ({ step }) => { step({ jump: true, jumpHit: true }); for (let i = 0; i < 25; i++) step({}); },
+    })) assert.equal(go(k, before).filter(e => e === 'special').length, 1, `${k} while ${name}`);
+    const ev = go(k, () => {}, 60); assert.ok(ev.includes('empty') && !ev.includes('special'));
+  }
+});
