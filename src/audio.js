@@ -1,0 +1,62 @@
+// Every sound is synthesised, so there are no audio files to load or license.
+let ac, master, music, sfx, noiseBuf, mode = null, step = 0, next = 0, timer, crowdGain, muted = false;
+const DONK = [0, 0, 3, 0, 5, 3, 0, -2], PAD = [[45, 52, 57, 60], [41, 48, 57, 60], [43, 50, 55, 59], [40, 47, 56, 59]];
+const hz = n => 440 * 2 ** ((n - 69) / 12);
+
+export const audio = {
+  start() {
+    if (ac) { ac.resume(); return; }
+    ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = muted ? 0 : .7;
+    const c = ac.createDynamicsCompressor(); master.connect(c).connect(ac.destination);
+    music = ac.createGain(); music.gain.value = .3; music.connect(master); sfx = ac.createGain(); sfx.connect(master);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const n = ac.createBufferSource(); n.buffer = noiseBuf; n.loop = true; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = .6; crowdGain = ac.createGain(); crowdGain.gain.value = 0; n.connect(f).connect(crowdGain).connect(sfx); n.start();
+    timer = setInterval(schedule, 60);
+  },
+  toggle() { muted = !muted; if (master) master.gain.setTargetAtTime(muted ? 0 : .7, ac.currentTime, .03); if (muted) speechSynthesis?.cancel(); return muted; },
+  music(m) { if (m === mode) return; mode = m; step = 0; if (ac) { next = ac.currentTime + .08; crowdGain.gain.setTargetAtTime(m === 'fight' ? .05 : 0, ac.currentTime, .5); } },
+  say(text, pitch = .35, rate = .9) { if (muted || !window.speechSynthesis) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.toLowerCase()); u.lang = 'en-GB'; u.pitch = pitch; u.rate = rate; u.volume = .9; speechSynthesis.speak(u); } catch { /* no voices installed */ } },
+  cheer(v = .3, t = 1.2) { if (!ac) return; const n = ac.currentTime; crowdGain.gain.cancelScheduledValues(n); crowdGain.gain.setTargetAtTime(v, n, .06); crowdGain.gain.setTargetAtTime(mode === 'fight' ? .05 : 0, n + t, .5); },
+  play(kind) {
+    if (!ac) return; const t = ac.currentTime;
+    switch (kind) {
+      case 'swing': noise(t, .11, 1700, .16, 'bandpass', 600); break;
+      case 'hit': noise(t, .09, 2300, .5, 'lowpass'); tone(t, 170, 55, .13, .6, 'sine'); break;
+      case 'heavy': noise(t, .2, 1500, .85, 'lowpass'); tone(t, 140, 34, .3, 1, 'sine'); noise(t, .03, 6000, .4, 'highpass'); break;
+      case 'block': noise(t, .05, 3200, .3, 'bandpass'); tone(t, 320, 190, .07, .25, 'square'); break;
+      case 'thud': noise(t, .2, 420, .7, 'lowpass'); tone(t, 80, 30, .22, .7, 'sine'); break;
+      case 'special': tone(t, 160, 900, .28, .22, 'sawtooth'); noise(t, .3, 2600, .2, 'bandpass'); break;
+      case 'bell': for (let i = 0; i < 3; i++) for (const [f, g] of [[880, .3], [1320, .16], [2217, .1]]) tone(t + i * .2, f, f, 1.1, g, 'sine'); break;
+      case 'ui': tone(t, 520, 780, .07, .16, 'square'); break;
+      case 'ambush': for (const f of [220, 233, 311, 330]) tone(t, f, f * 1.06, .9, .2, 'sawtooth'); break;
+      case 'splash': noise(t, .8, 900, .7, 'lowpass'); noise(t + .1, .6, 3000, .3, 'highpass'); break;
+      case 'twinkle': [1568, 2093, 2637, 3136].forEach((f, i) => tone(t + i * .07, f, f, .5, .13, 'sine')); break;
+      case 'gull': for (let i = 0; i < 3 + Math.random() * 3; i++) tone(t + i * .24, 1250 + Math.random() * 200, 820, .2, .045, 'sawtooth'); break;
+      case 'win': [57, 61, 64, 69, 73, 76].forEach((n, i) => tone(t + i * .09, hz(n + 12), hz(n + 12), .5, .2, 'square')); break;
+      case 'lose': [57, 56, 55, 54].forEach((n, i) => tone(t + i * .28, hz(n), hz(n - .6), .4, .22, 'sawtooth')); break;
+      case 'launch': tone(t, 200, 1900, 1.8, .22, 'sine'); noise(t, .6, 1200, .7, 'lowpass'); break;
+    }
+  },
+};
+function env(t, d, g) { const a = ac.createGain(); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.0008, t + d); return a; }
+function tone(t, f0, f1, d, g, type, out = sfx) { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + d); o.connect(env(t, d, g)).connect(out); return o.start(t), o.stop(t + d + .02), o; }
+function noise(t, d, f, g, type, q, out = sfx) { const n = ac.createBufferSource(); n.buffer = noiseBuf; const b = ac.createBiquadFilter(); b.type = type; b.frequency.setValueAtTime(f, t); if (q) b.frequency.exponentialRampToValueAtTime(q, t + d); n.connect(b).connect(env(t, d, g)).connect(out); n.start(t, Math.random()); n.stop(t + d + .02); }
+function schedule() {
+  if (!mode || !ac || ac.state !== 'running') return; if (next < ac.currentTime - .5) next = ac.currentTime;
+  const fight = mode === 'fight', s16 = 60 / (fight ? 150 : 96) / 4;
+  while (next < ac.currentTime + .2) {
+    const i = step % 16, bar = step / 16 | 0, t = next, ch = PAD[bar % 4];
+    if (fight) { // proper donk
+      if (i % 4 === 0) { tone(t, 150, 42, .2, 1, 'sine', music); }
+      if (i % 4 === 2) { const f = hz(ch[0] + DONK[(i >> 2) + (bar % 2) * 4]); tone(t, f * 4, f, .16, .75, 'square', music); tone(t, f * 2, f * 2, .1, .5, 'sine', music); noise(t, .05, 8000, .25, 'highpass', 0, music); }
+      if (i === 4 || i === 12) noise(t, .14, 1900, .45, 'bandpass', 0, music);
+      if (bar % 8 > 3 && [0, 3, 6, 10, 12].includes(i)) for (const n of ch.slice(1)) tone(t, hz(n + 12), hz(n + 12), .15, .13, 'sawtooth', music);
+    } else {
+      if (i === 0) for (const n of ch) tone(t, hz(n), hz(n), s16 * 16, .13, 'triangle', music);
+      if ([0, 3, 6, 8, 11, 14].includes(i)) { const n = ch[(i * 5 + bar) % 4]; tone(t, hz(n + 12), hz(n + 12), .5, .1, 'triangle', music); }
+      if (i % 8 === 0) tone(t, 95, 45, .2, .35, 'sine', music); if (i % 8 === 4) noise(t, .08, 5000, .05, 'highpass', 0, music);
+      if (i === 0 && mode === 'roam' && Math.random() < .3) audio.play('gull');
+    }
+    next += s16; step++;
+  }
+}
