@@ -1,4 +1,4 @@
-# Liverpool Kombat
+# Scouse Kombat
 
 A 3D browser fighting game set in Liverpool city centre. Wander the real streets from the Echo Arena, past the Royal Albert Dock and Pier Head, up to the Town Hall and Dale Street and across to Liverpool ONE. At every landmark somebody thinks they're hard. Batter all of them, then face Bella the Liver Bird and claim the glory.
 
@@ -38,7 +38,7 @@ Add one entry to [`src/roster.js`](src/roster.js): name, look, stats, venue, spe
 - `src/combat.js`: fight rules and opponent AI, no graphics, covered by tests
 - `src/main.js`: roaming, fights, menus and cameras
 
-Every push to `main` is tested, built and published to the `gh-pages` branch.
+Every push to `main` is tested, built and published to GitHub Pages.
 
 ## Credits
 

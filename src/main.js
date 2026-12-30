@@ -30,7 +30,7 @@ addEventListener('resize', resize);
 function shadows(x, z, r) { const c = sun.shadow.camera; if (c.right !== r) { c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 420; c.updateProjectionMatrix(); } sun.target.position.set(x, 0, z); sun.position.set(x, 0, z).addScaledVector(SUN, 200); sun.target.updateMatrixWorld(); }
 
 // ---------- state ----------
-const SAVE = 'liverpool-kombat', save = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })();
+const SAVE = 'scouse-kombat', save = (() => { try { return JSON.parse(localStorage.getItem(SAVE) || localStorage.getItem('liverpool-kombat')) || {}; } catch { return {}; } })();
 save.beaten ||= []; const persist = () => localStorage.setItem(SAVE, JSON.stringify(save));
 const RIVALS = OPPONENTS.filter(o => !o.boss), beat = o => save.beaten.includes(o.id), unlocked = o => !o.boss || RIVALS.every(beat);
 let world, mode = 'loading', T = 0, me, meDef, people, crowd, scooter, wagon, mapArt; const npcs = {};
