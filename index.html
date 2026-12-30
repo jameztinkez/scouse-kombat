@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Liverpool Kombat</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥊</text></svg>">
+  <script type="module" crossorigin src="./assets/index-DI9tcCgm.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-C3tj9uFa.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="ui">
+  <section id="loading" class="screen on"><h1 class="logo">LIVERPOOL<b>KOMBAT</b></h1><div class="bar"><i id="loadbar"></i></div><p id="loadmsg">Getting the ferry over</p></section>
+  <section id="title" class="screen"><h1 class="logo">LIVERPOOL<b>KOMBAT</b></h1><p class="sub">Batter the whole city. Become the Hard Knock.</p><nav><button id="play">START SCRAPPING</button><button id="cont" class="alt">CARRY ON</button></nav><p class="credit">Affectionate cartoon parody. Not endorsed by anybody, least of all your nan.<br>Map data © OpenStreetMap contributors</p></section>
+  <section id="select" class="screen"><h2>WHO ARE YER?</h2><div id="cards"></div><p class="hint">A / D to choose, Enter to go</p></section>
+  <section id="roam" class="screen">
+    <div id="street"><small>CITY OF LIVERPOOL</small><span></span></div>
+    <div id="tally"><b></b><span></span></div>
+    <canvas id="mini" width="220" height="220"></canvas>
+    <div id="prompt"></div>
+    <div id="keys"><kbd>W A S D</kbd> walk <kbd>Shift</kbd> <span id="ridename">scooter</span> <kbd>Drag</kbd> look <kbd>M</kbd> map <kbd>H</kbd> moves <kbd>N</kbd> sound</div>
+  </section>
+  <section id="map" class="screen"><div class="wrap"><canvas id="big"></canvas><div id="pins"></div></div><aside><h2>THE CITY</h2><p class="hint">Click a name to get the bus there. M to close.</p><ol id="list"></ol></aside></section>
+  <section id="fight" class="screen">
+    <header><div class="hp a"><div class="nm"></div><div class="tr"><i class="lag"></i><i class="v"></i></div><div class="pips"></div></div><div id="clock">60</div><div class="hp b"><div class="nm"></div><div class="tr"><i class="lag"></i><i class="v"></i></div><div class="pips"></div></div></header>
+    <div class="combo a"></div><div class="combo b"></div>
+    <footer><div class="mt a"><span></span><div><i></i></div></div><div id="fkeys"><kbd>J</kbd> punch <kbd>K</kbd> kick <kbd>U</kbd> uppercut <kbd>I</kbd> nut <kbd>L</kbd> block <kbd>O</kbd> special <kbd>Q</kbd><kbd>E</kbd> sidestep</div><div class="mt b"><span></span><div><i></i></div></div></footer>
+  </section>
+  <section id="vs" class="screen"><div class="l"><small></small><b></b></div><em>VS</em><div class="r"><small></small><b></b></div><q></q></section>
+  <section id="result" class="screen"><h2></h2><q></q><p></p><nav></nav></section>
+  <section id="ending" class="screen"><div id="lines"></div></section>
+  <section id="help" class="screen"><h2>HOW TO SCRAP</h2><div class="cols"><dl>
+    <dt>A / D</dt><dd>Forward and back</dd><dt>W</dt><dd>Jump. Hit K in the air for a flying kick</dd><dt>S</dt><dd>Crouch. Ducks punches and spoils high hits</dd><dt>Q / E</dt><dd>Sidestep. Hold to circle, and the city turns with you</dd><dt>L</dt><dd>Block. Hold S as well to stop low kicks</dd></dl><dl>
+    <dt>J, J, J</dt><dd>Jab, cross, hook combo</dd><dt>K</dt><dd>Boot</dd><dt>S + K</dt><dd>Sweep. Beats a standing block</dd><dt>U</dt><dd>Uppercut. Launches them, so follow it up</dd><dt>I</dt><dd>Nut them. Can't be blocked, up close only</dd><dt>O</dt><dd>Special move. Needs half a meter</dd></dl></div><p class="hint">Gamepads work too. Press H or Esc to close.</p></section>
+  <div id="shout"></div><div id="toast"></div><div id="fade"></div>
+</div>
+</body>
+</html>
